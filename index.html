@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Master Study Timetable — Front-Loaded Vacation Plan</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #263449;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --purple: #a78bfa;
+      --rose: #fb7185;
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --green: #059669;
+      --amber: #d97706;
+      --purple: #7c3aed;
+      --rose: #e11d48;
+    }
+    body.light header { background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 100%); }
+    body.light h1, body.light .cal strong { color: #0f172a; }
+    body.light .note { color: #1e293b; }
+    body.light code { background: #e2e8f0; color: #0f172a; }
+    footer { text-align: center; color: var(--muted); font-size: 0.78rem; margin-top: 24px; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 64px;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.7rem; color: #f8fafc; }
+    .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 0.875rem; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; color: var(--text);
+    }
+    .pill.vac { border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+    .pill.work { border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+    .note {
+      margin-top: 14px; padding: 10px 14px; border-left: 3px solid var(--accent);
+      background: rgba(56, 189, 248, 0.08); border-radius: 6px; font-size: 0.86rem; color: #cbd5e1;
+    }
+    .progress-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 20px; margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .progress-bar-wrap { flex: 1 1 280px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; color: var(--muted); }
+    .bar { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--accent)); transition: width 0.25s ease; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 0.82rem;
+    }
+    button:hover { border-color: var(--accent); color: #fff; }
+    body.light button:hover { color: var(--text); }
+    button.btn-export { border-color: rgba(52, 211, 153, 0.5); color: var(--green); }
+    button.btn-print { border-color: rgba(56, 189, 248, 0.5); color: var(--accent); }
+    button.btn-reset { border-color: rgba(251, 113, 133, 0.45); color: var(--rose); }
+    button.btn-export:hover { background: rgba(52, 211, 153, 0.14); color: var(--green); }
+    button.btn-print:hover { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+    button.btn-reset:hover { background: rgba(251, 113, 133, 0.14); color: var(--rose); }
+    details {
+      background: var(--surface); border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 14px; margin-bottom: 14px; overflow: hidden;
+    }
+    details.sec-green { border-left-color: var(--green); }
+    details.sec-rust { border-left-color: var(--rose); }
+    details.sec-dp { border-left-color: var(--purple); }
+    details.sec-amber { border-left-color: var(--amber); }
+    details.sec-indigo { border-left-color: #818cf8; }
+    tbody tr { transition: background 0.15s ease, opacity 0.2s ease; }
+    tbody tr:hover td { background: rgba(56, 189, 248, 0.06); }
+    tr.done { opacity: 0.72; }
+    tr.done td { background: rgba(52, 211, 153, 0.07); }
+    tr.done td:first-child { box-shadow: inset 3px 0 0 var(--green); }
+    .cal td.cal-vac { background: rgba(52, 211, 153, 0.09); }
+    .cal td.cal-work { background: rgba(251, 191, 36, 0.06); }
+    .cal td.cal-milestone { box-shadow: inset 0 -2px 0 var(--accent); }
+    summary {
+      padding: 14px 18px; cursor: pointer; font-weight: 600; font-size: 1rem;
+      list-style: none; display: flex; align-items: center; justify-content: space-between;
+      user-select: none; background: rgba(255, 255, 255, 0.02);
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "▾"; font-size: 0.9rem; color: var(--muted); transition: transform 0.2s; }
+    details:not([open]) summary::after { transform: rotate(-90deg); }
+    .details-body { padding: 4px 16px 16px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:last-child td { border-bottom: none; }
+    tr.done { opacity: 0.55; }
+    tr.done td { text-decoration: line-through; }
+    tr.done td.check-cell, tr.done td.mode-cell, tr.done td.comment-cell { text-decoration: none; }
+    input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); cursor: pointer; }
+    .comment-input {
+      width: 100%; min-width: 130px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px;
+      font-size: 0.78rem; font-family: inherit;
+    }
+    .comment-input:focus { outline: none; border-color: var(--accent); }
+    .notes-area {
+      width: 100%; min-height: 110px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+      font-size: 0.88rem; font-family: inherit; resize: vertical;
+    }
+    .notes-area:focus { outline: none; border-color: var(--accent); }
+    .grid-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .subcard { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .subcard h3 { margin: 0 0 8px; font-size: 0.95rem; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { background: rgba(15, 23, 42, 0.7); padding: 1px 5px; border-radius: 4px; font-size: 0.82rem; color: #f8fafc; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; }
+    .badge-vac { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .badge-work { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge-rust { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+    .badge-dp { background: rgba(167, 139, 250, 0.16); color: var(--purple); }
+    .badge-ccna { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    .cal td { min-width: 115px; font-size: 0.8rem; }
+    .cal strong { color: #f8fafc; display: block; margin-bottom: 3px; }
+    @media print {
+      body { background: #fff; color: #111; }
+      details, header, .progress-card { border-color: #ccc; background: #fff; }
+      .controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Master Study Timetable</h1>
+    <div style="color: var(--muted); font-size: 0.95rem;">Front-Loaded Vacation Plan — <strong>Finish Rust &amp; DP during Vacation</strong>, then <strong>Light 95-min Evenings</strong></div>
+    <div class="meta">
+      <span class="pill">Start: <strong>Fri, Dec 25, 2026</strong></span>
+      <span class="pill vac">Vacation Push: <strong>Dec 25 – Jan 3 (no video splits)</strong></span>
+      <span class="pill work">Light Workdays: <strong>20:00–21:55 (2 CCNA/night)</strong></span>
+      <span class="pill">Target Finish: <strong>Thu, Jan 21 (+ Mega Lab Jan 22)</strong></span>
+      <span class="pill">Speed: <strong>1.25x</strong></span>
+    </div>
+    <div class="note">
+      <strong>How to Read This Plan:</strong><br />
+      • <strong><code>CCNA #</code> = Full Jeremy's IT Lab "Day #" unit</strong> (<strong>both</strong> Lecture + Lab video: <code>Day N ≈ Vid #(2N-1) &amp; #(2N)</code> across 126 videos; <em>may shift by ±1–2 if bonus/intro videos exist</em>). Example: <code>CCNA 1–2 (Vid #1–#4)</code> = Day 1 (#1 Lecture + #2 Lab) + Day 2 (#3 Lecture + #4 Lab).<br />
+      • <strong><code>R1–R4</code> &amp; <code>DP1–DP5</code> = Full local MP4 videos</strong> (watched whole in one day during vacation — no mid-video splits).<br />
+      • <strong>Short on time after work?</strong> Watch the 2 CCNA lecture videos that night and push the lab video(s) to the weekend.<br />
+      • <strong>Pause buffer:</strong> Add +15–30m when pausing to type Rust code or build Packet Tracer labs yourself.
+    </div>
+  </header>
+
+  <div class="progress-card">
+    <div class="progress-bar-wrap">
+      <div class="progress-label">
+        <span>Overall Progress</span>
+        <span id="progressText">0 / 29 days (0%)</span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="progressFill"></div></div>
+    </div>
+    <div class="controls">
+      <button onclick="toggleAll(true)">Expand All</button>
+      <button onclick="toggleAll(false)">Collapse All</button>
+      <button onclick="toggleTheme()" id="themeBtn">Light Mode</button>
+      <button class="btn-print" onclick="window.print()">Print / PDF</button>
+      <button class="btn-export" onclick="downloadICS()">iPhone Reminders (.ics)</button>
+      <button class="btn-export" onclick="exportProgress()">Export Progress</button>
+      <button onclick="document.getElementById('importFile').click()">Import Progress</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
+      <button class="btn-reset" onclick="resetProgress()">Reset Checks</button>
+    </div>
+  </div>
+
+  <!-- Milestones -->
+  <details open>
+    <summary>Milestones at a Glance</summary>
+    <div class="details-body">
+      <table>
+        <thead><tr><th>Milestone</th><th>Target Date</th><th>Track Completed</th><th>Workload @ 1.25x</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Phase 1 Complete</strong></td><td>Mon, Dec 28 (D4 · <span class="badge badge-vac">Vacation</span>)</td><td><span class="badge badge-rust">Rust</span> <code>R1–R4</code> (no splits)</td><td><code>6h 04m</code> (<code>7h 36m</code> @ 1.0x)</td></tr>
+          <tr><td><strong>Phase 2 Complete</strong></td><td>Sat, Jan 2 (D9 · <span class="badge badge-vac">Vacation</span>)</td><td><span class="badge badge-dp">DP</span> <code>DP1–DP5</code> (no splits)</td><td><code>9h 29m</code> (<code>11h 51m</code> @ 1.0x)</td></tr>
+          <tr><td><strong>Vacation Checkpoint</strong></td><td>Sun, Jan 3 (D10 · <span class="badge badge-vac">Vacation</span>)</td><td>Local tracks + <span class="badge badge-ccna">CCNA 1–27</span></td><td><code>~3h 30m/day</code> avg</td></tr>
+          <tr><td><strong>Phase 3 Complete</strong></td><td>Thu, Jan 21 (D28 · <span class="badge badge-work">Light 20:00</span>)</td><td><span class="badge badge-ccna">CCNA 28–63</span> (2/night)</td><td><strong><code>~1h 35m/night</code></strong> (done <code>21:55</code>)</td></tr>
+          <tr><td><strong>Capstone</strong></td><td>Fri, Jan 22 (D29 · <span class="badge badge-work">After 20:00</span>)</td><td><span class="badge badge-ccna">CCNA Mega Lab</span></td><td>Self-paced hands-on</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Clock Plans -->
+  <details class="sec-green" open>
+    <summary>Anti-Boredom Daily Clock Plans (Vacation Push vs. Light 20:00–21:55)</summary>
+    <div class="details-body">
+      <div class="grid-two">
+        <div class="subcard">
+          <h3><span class="badge badge-vac">Vacation</span> Dec 25 – Jan 3 (~3h 30m Spread Easily)</h3>
+          <table>
+            <thead><tr><th>Clock</th><th>Min</th><th>Mode</th><th>Activity</th></tr></thead>
+            <tbody>
+              <tr><td><code>09:30–10:15</code></td><td>45m</td><td>Watch</td><td>Sprint 1: Rust / DP Pt 1 @ 1.25x</td></tr>
+              <tr><td><code>10:15–10:30</code></td><td>15m</td><td>Break</td><td>Screen-free reset</td></tr>
+              <tr><td><code>10:30–11:20</code></td><td>50m</td><td>Active</td><td>Sprint 2: Finish Rust / DP + code</td></tr>
+              <tr><td><code>11:20–14:30</code></td><td>—</td><td>Free</td><td>Lunch &amp; vacation break</td></tr>
+              <tr><td><code>14:30–15:10</code></td><td>40m</td><td>Watch</td><td>Sprint 3: CCNA Unit A @ 1.25x</td></tr>
+              <tr><td><code>15:10–15:25</code></td><td>15m</td><td>Break</td><td>Eyes off screen, snack</td></tr>
+              <tr><td><code>15:25–16:05</code></td><td>40m</td><td>Watch</td><td>Sprint 4: CCNA Unit B @ 1.25x</td></tr>
+              <tr><td><code>16:05–16:55</code></td><td>40m</td><td>Watch/Lab</td><td>Sprint 5: Unit C or Packet Tracer</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="subcard">
+          <h3><span class="badge badge-work">Light After 20:00</span> Starting Mon, Jan 4 (Done by 21:55!)</h3>
+          <table>
+            <thead><tr><th>Clock</th><th>Min</th><th>Mode</th><th>Activity</th></tr></thead>
+            <tbody>
+              <tr><td><code>20:00–20:40</code></td><td>40m</td><td>Watch</td><td>Sprint 1: CCNA Unit A @ 1.25x</td></tr>
+              <tr><td><code>20:40–20:50</code></td><td>10m</td><td>Break</td><td>Water, stretch</td></tr>
+              <tr><td><code>20:50–21:30</code></td><td>40m</td><td>Watch</td><td>Sprint 2: CCNA Unit B @ 1.25x</td></tr>
+              <tr><td><code>21:30–21:40</code></td><td>10m</td><td>Break</td><td>Quick reset</td></tr>
+              <tr><td><code>21:40–21:55</code></td><td>15m</td><td>Lab</td><td>Packet Tracer / Anki &amp; check off</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="note">
+        <strong>Customize Calendar Reminder Times</strong> (auto-applied when you tap <strong>iPhone Reminders (.ics)</strong>):
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; align-items:center;">
+          <label style="font-size:0.82rem;">Vacation AM: <input type="time" id="calVacAm" value="09:30" class="comment-input" style="min-width:95px; width:auto;" /></label>
+          <label style="font-size:0.82rem;">Vacation PM: <input type="time" id="calVacPm" value="14:30" class="comment-input" style="min-width:95px; width:auto;" /></label>
+          <label style="font-size:0.82rem;">After-Work: <input type="time" id="calWorkStart" value="20:00" class="comment-input" style="min-width:95px; width:auto;" /></label>
+          <label style="font-size:0.82rem;">Alert (min before): <input type="number" id="calAlertMin" value="10" min="0" max="120" class="comment-input" style="min-width:65px; width:65px;" /></label>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- Calendar Grid -->
+  <details class="sec-indigo" open>
+    <summary>4-Week Calendar Grid (Dec 25, 2026 – Jan 21, 2027)</summary>
+    <div class="details-body">
+      <table class="cal">
+        <thead><tr><th>Week</th><th>Fri</th><th>Sat</th><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><strong>W1</strong><span class="badge badge-vac">Vac</span></td>
+            <td class="cal-vac"><strong>Dec 25</strong>R1 · CCNA 1–2</td>
+            <td class="cal-vac"><strong>Dec 26</strong>R2 · CCNA 3–5</td>
+            <td class="cal-vac"><strong>Dec 27</strong>R3 · CCNA 6–8</td>
+            <td class="cal-vac cal-milestone"><strong>Dec 28</strong>R4 · CCNA 9–11<br><em>Rust Done</em></td>
+            <td class="cal-vac"><strong>Dec 29</strong>DP1 · CCNA 12–13</td>
+            <td class="cal-vac"><strong>Dec 30</strong>DP2 · CCNA 14–15</td>
+            <td class="cal-vac"><strong>Dec 31</strong>DP3 · CCNA 16–18</td>
+          </tr>
+          <tr>
+            <td><strong>W2</strong><span class="badge badge-vac">Vac</span>→<span class="badge badge-work">20:00</span></td>
+            <td class="cal-vac"><strong>Jan 1</strong>DP4 · CCNA 19–20</td>
+            <td class="cal-vac cal-milestone"><strong>Jan 2</strong>DP5 · CCNA 21–22<br><em>DP Done</em></td>
+            <td class="cal-vac"><strong>Jan 3</strong>CCNA 23–27</td>
+            <td class="cal-work"><strong>Jan 4</strong>CCNA 28–29</td>
+            <td class="cal-work"><strong>Jan 5</strong>CCNA 30–31</td>
+            <td class="cal-work"><strong>Jan 6</strong>CCNA 32–33</td>
+            <td class="cal-work"><strong>Jan 7</strong>CCNA 34–35</td>
+          </tr>
+          <tr>
+            <td><strong>W3</strong><span class="badge badge-work">Light 20:00</span></td>
+            <td class="cal-work"><strong>Jan 8</strong>CCNA 36–37</td>
+            <td class="cal-work"><strong>Jan 9</strong>CCNA 38–39</td>
+            <td class="cal-work"><strong>Jan 10</strong>CCNA 40–41</td>
+            <td class="cal-work"><strong>Jan 11</strong>CCNA 42–43</td>
+            <td class="cal-work"><strong>Jan 12</strong>CCNA 44–45</td>
+            <td class="cal-work"><strong>Jan 13</strong>CCNA 46–47</td>
+            <td class="cal-work"><strong>Jan 14</strong>CCNA 48–49</td>
+          </tr>
+          <tr>
+            <td><strong>W4</strong><span class="badge badge-work">Light 20:00</span></td>
+            <td class="cal-work"><strong>Jan 15</strong>CCNA 50–51</td>
+            <td class="cal-work"><strong>Jan 16</strong>CCNA 52–53</td>
+            <td class="cal-work"><strong>Jan 17</strong>CCNA 54–55</td>
+            <td class="cal-work"><strong>Jan 18</strong>CCNA 56–57</td>
+            <td class="cal-work"><strong>Jan 19</strong>CCNA 58–59</td>
+            <td class="cal-work"><strong>Jan 20</strong>CCNA 60–61</td>
+            <td class="cal-work cal-milestone"><strong>Jan 21</strong>CCNA 62–63<br><em>+ Mega Lab Jan 22</em></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Week 1 -->
+  <details class="sec-rust" open>
+    <summary>Week 1 — Finish Rust + Start DP &amp; CCNA 1–18 (Dec 25 – Dec 31 · Vacation)</summary>
+    <div class="details-body">
+      <table>
+        <thead><tr><th>Done</th><th>Day &amp; Date</th><th>Mode</th><th>Coding (No Splits)</th><th>CCNA Track</th><th>1.25x (1.0x)</th><th>Companion / Deliverable</th></tr></thead>
+        <tbody>
+          <tr data-day="d1"><td class="check-cell"><input type="checkbox" /></td><td><strong>D1 · Fri, Dec 25</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-rust">RUST</span> <code>R1</code> (full · 2:14)</td><td><span class="badge badge-ccna">CCNA</span> <code>1–2</code> <em>(Vid #1–#4)</em> Devices, Cables</td><td>~3h 15m (~4h 04m)</td><td>Install Rust, set up Anki</td></tr>
+          <tr data-day="d2"><td class="check-cell"><input type="checkbox" /></td><td><strong>D2 · Sat, Dec 26</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-rust">RUST</span> <code>R2</code> (full · 1:58)</td><td><span class="badge badge-ccna">CCNA</span> <code>3–5</code> <em>(Vid #5–#10)</em> OSI, CLI, Eth 1</td><td>~3h 46m (~4h 43m)</td><td><code>02Basics/01_introduction.pptx</code></td></tr>
+          <tr data-day="d3"><td class="check-cell"><input type="checkbox" /></td><td><strong>D3 · Sun, Dec 27</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-rust">RUST</span> <code>R3</code> (full · 1:45)</td><td><span class="badge badge-ccna">CCNA</span> <code>6–8</code> <em>(Vid #11–#16)</em> Eth 2, IPv4 1–2</td><td>~3h 36m (~4h 30m)</td><td><code>02 Common Programming Concepts.pdf</code></td></tr>
+          <tr data-day="d4"><td class="check-cell"><input type="checkbox" /></td><td><strong>D4 · Mon, Dec 28</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-rust">RUST</span> <code>R4</code> (full · 1:39) — <strong>Rust Done</strong></td><td><span class="badge badge-ccna">CCNA</span> <code>9–11</code> <em>(Vid #17–#22)</em> Int, Hdr, Routing</td><td>~3h 31m (~4h 24m)</td><td><code>03 Packages,Collections.pdf</code></td></tr>
+          <tr data-day="d5"><td class="check-cell"><input type="checkbox" /></td><td><strong>D5 · Tue, Dec 29</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-dp">DP</span> <code>DP1</code> (full · 2:48)</td><td><span class="badge badge-ccna">CCNA</span> <code>12–13</code> <em>(Vid #23–#26)</em> Packet, Subnet 1</td><td>~3h 42m (~4h 38m)</td><td><code>01SOLID_UML_PlantUML/01_introduction.pptx</code></td></tr>
+          <tr data-day="d6"><td class="check-cell"><input type="checkbox" /></td><td><strong>D6 · Wed, Dec 30</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-dp">DP</span> <code>DP2</code> (full · 2:49)</td><td><span class="badge badge-ccna">CCNA</span> <code>14–15</code> <em>(Vid #27–#30)</em> Subnet 2, VLSM</td><td>~3h 43m (~4h 39m)</td><td>Complete a VLSM table</td></tr>
+          <tr data-day="d7"><td class="check-cell"><input type="checkbox" /></td><td><strong>D7 · Thu, Dec 31</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-dp">DP</span> <code>DP3</code> (full · 1:45)</td><td><span class="badge badge-ccna">CCNA</span> <code>16–18</code> <em>(Vid #31–#36)</em> VLANs 1–3</td><td>~3h 36m (~4h 30m)</td><td><code>02_Structural.pdf</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Week 2 -->
+  <details class="sec-dp">
+    <summary>Week 2 — Finish DP + CCNA 19–35 (Jan 1 – Jan 7 · Vac → Light 20:00)</summary>
+    <div class="details-body">
+      <table>
+        <thead><tr><th>Done</th><th>Day &amp; Date</th><th>Mode</th><th>Coding (No Splits)</th><th>CCNA Track</th><th>1.25x (1.0x)</th><th>Companion / Deliverable</th></tr></thead>
+        <tbody>
+          <tr data-day="d8"><td class="check-cell"><input type="checkbox" /></td><td><strong>D8 · Fri, Jan 1</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-dp">DP</span> <code>DP4</code> (full · 2:06)</td><td><span class="badge badge-ccna">CCNA</span> <code>19–20</code> <em>(Vid #37–#40)</em> DTP/VTP, STP 1</td><td>~3h 09m (~3h 56m)</td><td>Split DP4 into 2 morning sprints</td></tr>
+          <tr data-day="d9"><td class="check-cell"><input type="checkbox" /></td><td><strong>D9 · Sat, Jan 2</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><span class="badge badge-dp">DP</span> <code>DP5</code> (full · 2:23) — <strong>DP Done</strong></td><td><span class="badge badge-ccna">CCNA</span> <code>21–22</code> <em>(Vid #41–#44)</em> STP 2, RSTP</td><td>~3h 23m (~4h 14m)</td><td><code>03_Behavioral.pptx</code></td></tr>
+          <tr data-day="d10"><td class="check-cell"><input type="checkbox" /></td><td><strong>D10 · Sun, Jan 3</strong></td><td class="mode-cell"><span class="badge badge-vac">Vacation</span></td><td><em>Both local tracks done</em></td><td><span class="badge badge-ccna">CCNA</span> <code>23–27</code> <em>(Vid #45–#54)</em> EtherCh–OSPF 2</td><td>~3h 40m (~4h 35m)</td><td>Big vacation push (5 units)</td></tr>
+          <tr data-day="d11"><td class="check-cell"><input type="checkbox" /></td><td><strong>D11 · Mon, Jan 4</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>—</td><td><span class="badge badge-ccna">CCNA</span> <code>28–29</code> <em>(Vid #55–#58)</em> OSPF 3, FHRP</td><td>~1h 35m (~1h 58m)</td><td>Done by <code>21:55</code></td></tr>
+          <tr data-day="d12"><td class="check-cell"><input type="checkbox" /></td><td><strong>D12 · Tue, Jan 5</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>—</td><td><span class="badge badge-ccna">CCNA</span> <code>30–31</code> <em>(Vid #59–#62)</em> TCP/UDP, IPv6 1</td><td>~1h 35m (~1h 58m)</td><td>Done by <code>21:55</code></td></tr>
+          <tr data-day="d13"><td class="check-cell"><input type="checkbox" /></td><td><strong>D13 · Wed, Jan 6</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>—</td><td><span class="badge badge-ccna">CCNA</span> <code>32–33</code> <em>(Vid #63–#66)</em> IPv6 2–3</td><td>~1h 35m (~1h 58m)</td><td>Done by <code>21:55</code></td></tr>
+          <tr data-day="d14"><td class="check-cell"><input type="checkbox" /></td><td><strong>D14 · Thu, Jan 7</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>—</td><td><span class="badge badge-ccna">CCNA</span> <code>34–35</code> <em>(Vid #67–#70)</em> Std &amp; Ext ACL</td><td>~1h 35m (~1h 58m)</td><td>Done by <code>21:55</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Week 3 -->
+  <details>
+    <summary>Week 3 — Light CCNA Evenings: Days 36–49 (Jan 8 – Jan 14 · 20:00–21:55)</summary>
+    <div class="details-body">
+      <table>
+        <thead><tr><th>Done</th><th>Day &amp; Date</th><th>Mode</th><th>CCNA Units (2/night)</th><th>1.25x (1.0x)</th><th>Deliverable</th></tr></thead>
+        <tbody>
+          <tr data-day="d15"><td class="check-cell"><input type="checkbox" /></td><td><strong>D15 · Fri, Jan 8</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>36</code> CDP/LLDP · <code>37</code> NTP <em>(Vid #71–#74)</em></td><td>~1h 35m (~1h 58m)</td><td>Neighbors &amp; NTP sync</td></tr>
+          <tr data-day="d16"><td class="check-cell"><input type="checkbox" /></td><td><strong>D16 · Sat, Jan 9</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>38</code> DNS · <code>39</code> DHCP <em>(Vid #75–#78)</em></td><td>~1h 35m (~1h 58m)</td><td>DHCP pool &amp; relay</td></tr>
+          <tr data-day="d17"><td class="check-cell"><input type="checkbox" /></td><td><strong>D17 · Sun, Jan 10</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>40</code> SNMP · <code>41</code> Syslog <em>(Vid #79–#82)</em></td><td>~1h 35m (~1h 58m)</td><td>Syslog levels &amp; SNMP</td></tr>
+          <tr data-day="d18"><td class="check-cell"><input type="checkbox" /></td><td><strong>D18 · Mon, Jan 11</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>42</code> SSH · <code>43</code> FTP/TFTP <em>(Vid #83–#86)</em></td><td>~1h 35m (~1h 58m)</td><td>SSHv2 switch config</td></tr>
+          <tr data-day="d19"><td class="check-cell"><input type="checkbox" /></td><td><strong>D19 · Tue, Jan 12</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>44</code> NAT Pt 1 · <code>45</code> NAT Pt 2 <em>(Vid #87–#90)</em></td><td>~1h 35m (~1h 58m)</td><td><code>show ip nat translations</code></td></tr>
+          <tr data-day="d20"><td class="check-cell"><input type="checkbox" /></td><td><strong>D20 · Wed, Jan 13</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>46</code> QoS Pt 1 · <code>47</code> QoS Pt 2 <em>(Vid #91–#94)</em></td><td>~1h 35m (~1h 58m)</td><td>Trust boundaries &amp; QoS</td></tr>
+          <tr data-day="d21"><td class="check-cell"><input type="checkbox" /></td><td><strong>D21 · Thu, Jan 14</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>48</code> Sec. Fund. · <code>49</code> Port Sec. <em>(Vid #95–#98)</em></td><td>~1h 35m (~1h 58m)</td><td>Port-security violations</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Week 4 -->
+  <details>
+    <summary>Week 4 — Light CCNA Evenings: Days 50–63 + Mega Lab (Jan 15 – Jan 22 · 20:00–21:55)</summary>
+    <div class="details-body">
+      <table>
+        <thead><tr><th>Done</th><th>Day &amp; Date</th><th>Mode</th><th>CCNA Units (2/night)</th><th>1.25x (1.0x)</th><th>Deliverable</th></tr></thead>
+        <tbody>
+          <tr data-day="d22"><td class="check-cell"><input type="checkbox" /></td><td><strong>D22 · Fri, Jan 15</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>50</code> DHCP Snoop · <code>51</code> DAI <em>(Vid #99–#102)</em></td><td>~1h 35m (~1h 58m)</td><td>Trusted vs untrusted ports</td></tr>
+          <tr data-day="d23"><td class="check-cell"><input type="checkbox" /></td><td><strong>D23 · Sat, Jan 16</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>52</code> LAN Arch · <code>53</code> WAN Arch <em>(Vid #103–#106)</em></td><td>~1h 35m (~1h 58m)</td><td>2-tier, 3-tier &amp; spine-leaf</td></tr>
+          <tr data-day="d24"><td class="check-cell"><input type="checkbox" /></td><td><strong>D24 · Sun, Jan 17</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>54</code> Virt/Cloud · <code>55</code> Wireless 1 <em>(Vid #107–#110)</em></td><td>~1h 35m (~1h 58m)</td><td>RF basics &amp; cloud terms</td></tr>
+          <tr data-day="d25"><td class="check-cell"><input type="checkbox" /></td><td><strong>D25 · Mon, Jan 18</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>56</code> Wireless 2 · <code>57</code> Wireless Sec <em>(Vid #111–#114)</em></td><td>~1h 35m (~1h 58m)</td><td>WPA2/WPA3 &amp; WLC modes</td></tr>
+          <tr data-day="d26"><td class="check-cell"><input type="checkbox" /></td><td><strong>D26 · Tue, Jan 19</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>58</code> Wireless Cfg · <code>59</code> Automation <em>(Vid #115–#118)</em></td><td>~1h 35m (~1h 58m)</td><td>WLAN setup &amp; automation</td></tr>
+          <tr data-day="d27"><td class="check-cell"><input type="checkbox" /></td><td><strong>D27 · Wed, Jan 20</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>60</code> JSON/YAML · <code>61</code> REST APIs <em>(Vid #119–#122)</em></td><td>~1h 35m (~1h 58m)</td><td>Compare JSON vs YAML</td></tr>
+          <tr data-day="d28"><td class="check-cell"><input type="checkbox" /></td><td><strong>D28 · Thu, Jan 21</strong></td><td class="mode-cell"><span class="badge badge-work">Light 20:00</span></td><td>CCNA <code>62</code> SDN · <code>63</code> Ansible/etc <em>(Vid #123–#126)</em></td><td>~1h 35m (~1h 58m)</td><td><strong>All 3 video tracks done</strong></td></tr>
+          <tr data-day="d29"><td class="check-cell"><input type="checkbox" /></td><td><strong>D29 · Fri, Jan 22</strong></td><td class="mode-cell"><span class="badge badge-work">After 20:00</span></td><td><strong>CCNA Mega Lab</strong> (Capstone)</td><td>Self-paced</td><td>Build lab hands-on</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <!-- Detailed Hour-by-Hour -->
+  <details class="sec-amber">
+    <summary>Detailed Hour-by-Hour Plan — All 29 Days (@ 1.25x)</summary>
+    <div class="details-body">
+      <details>
+        <summary>Week 1 Hour Plan (D1–D7 · Vacation · Dec 25–31)</summary>
+        <div class="details-body">
+          <table>
+            <thead><tr><th>Day</th><th>Morning Slot 1</th><th>Free</th><th>Afternoon Slots</th></tr></thead>
+            <tbody>
+              <tr><td><strong>D1 · Fri Dec 25</strong></td><td><code>09:30–10:15</code> R1 Pt 1 · <code>10:30–11:32</code> R1 Pt 2</td><td>11:32–14:30</td><td><code>14:30–15:10</code> CCNA 1 <em>(#1–#2)</em> · <code>15:25–16:05</code> CCNA 2 <em>(#3–#4)</em></td></tr>
+              <tr><td><strong>D2 · Sat Dec 26</strong></td><td><code>09:30–10:15</code> R2 Pt 1 · <code>10:30–11:19</code> R2 Pt 2</td><td>11:19–14:30</td><td><code>14:30–15:10</code> CCNA 3 <em>(#5–#6)</em> · <code>15:25–16:05</code> CCNA 4 <em>(#7–#8)</em> · <code>16:15–16:55</code> CCNA 5 <em>(#9–#10)</em></td></tr>
+              <tr><td><strong>D3 · Sun Dec 27</strong></td><td><code>09:30–10:12</code> R3 Pt 1 · <code>10:25–11:07</code> R3 Pt 2</td><td>11:07–14:30</td><td><code>14:30–15:10</code> CCNA 6 <em>(#11–#12)</em> · <code>15:25–16:05</code> CCNA 7 <em>(#13–#14)</em> · <code>16:15–16:55</code> CCNA 8 <em>(#15–#16)</em></td></tr>
+              <tr><td><strong>D4 · Mon Dec 28</strong></td><td><code>09:30–10:10</code> R4 Pt 1 · <code>10:25–11:04</code> R4 Pt 2 (<em>Rust Done</em>)</td><td>11:04–14:30</td><td><code>14:30–15:10</code> CCNA 9 <em>(#17–#18)</em> · <code>15:25–16:05</code> CCNA 10 <em>(#19–#20)</em> · <code>16:15–16:55</code> CCNA 11 <em>(#21–#22)</em></td></tr>
+              <tr><td><strong>D5 · Tue Dec 29</strong></td><td><code>09:30–10:15</code> · <code>10:30–11:15</code> · <code>11:25–12:09</code> DP1</td><td>12:09–14:30</td><td><code>14:30–15:10</code> CCNA 12 <em>(#23–#24)</em> · <code>15:25–16:05</code> CCNA 13 <em>(#25–#26)</em></td></tr>
+              <tr><td><strong>D6 · Wed Dec 30</strong></td><td><code>09:30–10:15</code> · <code>10:30–11:15</code> · <code>11:25–12:10</code> DP2</td><td>12:10–14:30</td><td><code>14:30–15:10</code> CCNA 14 <em>(#27–#28)</em> · <code>15:25–16:05</code> CCNA 15 <em>(#29–#30)</em></td></tr>
+              <tr><td><strong>D7 · Thu Dec 31</strong></td><td><code>09:30–10:12</code> DP3 Pt 1 · <code>10:25–11:07</code> DP3 Pt 2</td><td>11:07–14:30</td><td><code>14:30–15:10</code> CCNA 16 <em>(#31–#32)</em> · <code>15:25–16:05</code> CCNA 17 <em>(#33–#34)</em> · <code>16:15–16:55</code> CCNA 18 <em>(#35–#36)</em></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Week 2 Hour Plan (D8–D14 · Vac → Light 20:00 · Jan 1–7)</summary>
+        <div class="details-body">
+          <table>
+            <thead><tr><th>Day</th><th>Slot 1</th><th>Break</th><th>Slot 2</th><th>Break</th><th>Slot 3 / Afternoon</th></tr></thead>
+            <tbody>
+              <tr><td><strong>D8 · Fri Jan 1</strong></td><td><code>09:30–10:20</code> DP4 Pt 1</td><td>15m</td><td><code>10:35–11:26</code> DP4 Pt 2</td><td>Free</td><td><code>14:30–15:10</code> CCNA 19 <em>(#37–#38)</em> · <code>15:25–16:05</code> CCNA 20 <em>(#39–#40)</em></td></tr>
+              <tr><td><strong>D9 · Sat Jan 2</strong></td><td><code>09:30–10:25</code> DP5 Pt 1</td><td>15m</td><td><code>10:40–11:40</code> DP5 Pt 2 (<em>DP Done</em>)</td><td>Free</td><td><code>14:30–15:10</code> CCNA 21 <em>(#41–#42)</em> · <code>15:25–16:05</code> CCNA 22 <em>(#43–#44)</em></td></tr>
+              <tr><td><strong>D10 · Sun Jan 3</strong></td><td><code>09:30–11:00</code> CCNA 23–24 <em>(#45–#48)</em></td><td>30m</td><td><code>11:30–13:00</code> CCNA 25–26 <em>(#49–#52)</em></td><td>Free</td><td><code>14:30–15:20</code> CCNA 27 <em>(#53–#54)</em> + Anki</td></tr>
+              <tr><td><strong>D11 · Mon Jan 4</strong></td><td><code>20:00–20:40</code> CCNA 28 <em>(#55–#56)</em></td><td>10m</td><td><code>20:50–21:30</code> CCNA 29 <em>(#57–#58)</em></td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D12 · Tue Jan 5</strong></td><td><code>20:00–20:40</code> CCNA 30 <em>(#59–#60)</em></td><td>10m</td><td><code>20:50–21:30</code> CCNA 31 <em>(#61–#62)</em></td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D13 · Wed Jan 6</strong></td><td><code>20:00–20:40</code> CCNA 32 <em>(#63–#64)</em></td><td>10m</td><td><code>20:50–21:30</code> CCNA 33 <em>(#65–#66)</em></td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D14 · Thu Jan 7</strong></td><td><code>20:00–20:40</code> CCNA 34 <em>(#67–#68)</em></td><td>10m</td><td><code>20:50–21:30</code> CCNA 35 <em>(#69–#70)</em></td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Week 3 Hour Plan (D15–D21 · Light 20:00 · Jan 8–14)</summary>
+        <div class="details-body">
+          <table>
+            <thead><tr><th>Day</th><th>Slot 1 (40m)</th><th>Break</th><th>Slot 2 (40m)</th><th>Break</th><th>Slot 3 (15m)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>D15 · Fri Jan 8</strong></td><td><code>20:00–20:40</code> CCNA 36 <em>(#71–#72)</em> CDP/LLDP</td><td>10m</td><td><code>20:50–21:30</code> CCNA 37 <em>(#73–#74)</em> NTP</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D16 · Sat Jan 9</strong></td><td><code>20:00–20:40</code> CCNA 38 <em>(#75–#76)</em> DNS</td><td>10m</td><td><code>20:50–21:30</code> CCNA 39 <em>(#77–#78)</em> DHCP</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D17 · Sun Jan 10</strong></td><td><code>20:00–20:40</code> CCNA 40 <em>(#79–#80)</em> SNMP</td><td>10m</td><td><code>20:50–21:30</code> CCNA 41 <em>(#81–#82)</em> Syslog</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D18 · Mon Jan 11</strong></td><td><code>20:00–20:40</code> CCNA 42 <em>(#83–#84)</em> SSH</td><td>10m</td><td><code>20:50–21:30</code> CCNA 43 <em>(#85–#86)</em> FTP/TFTP</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D19 · Tue Jan 12</strong></td><td><code>20:00–20:40</code> CCNA 44 <em>(#87–#88)</em> NAT Pt 1</td><td>10m</td><td><code>20:50–21:30</code> CCNA 45 <em>(#89–#90)</em> NAT Pt 2</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D20 · Wed Jan 13</strong></td><td><code>20:00–20:40</code> CCNA 46 <em>(#91–#92)</em> QoS Pt 1</td><td>10m</td><td><code>20:50–21:30</code> CCNA 47 <em>(#93–#94)</em> QoS Pt 2</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D21 · Thu Jan 14</strong></td><td><code>20:00–20:40</code> CCNA 48 <em>(#95–#96)</em> Sec. Fund.</td><td>10m</td><td><code>20:50–21:30</code> CCNA 49 <em>(#97–#98)</em> Port Sec.</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details>
+        <summary>Week 4 Hour Plan (D22–D29 · Light 20:00 · Jan 15–22)</summary>
+        <div class="details-body">
+          <table>
+            <thead><tr><th>Day</th><th>Slot 1 (40m)</th><th>Break</th><th>Slot 2 (40m)</th><th>Break</th><th>Slot 3 (15m)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>D22 · Fri Jan 15</strong></td><td><code>20:00–20:40</code> CCNA 50 <em>(#99–#100)</em> DHCP Snoop</td><td>10m</td><td><code>20:50–21:30</code> CCNA 51 <em>(#101–#102)</em> DAI</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D23 · Sat Jan 16</strong></td><td><code>20:00–20:40</code> CCNA 52 <em>(#103–#104)</em> LAN Arch</td><td>10m</td><td><code>20:50–21:30</code> CCNA 53 <em>(#105–#106)</em> WAN Arch</td><td>10m</td><td><code>21:40–21:55</code> Recap notes</td></tr>
+              <tr><td><strong>D24 · Sun Jan 17</strong></td><td><code>20:00–20:40</code> CCNA 54 <em>(#107–#108)</em> Virt/Cloud</td><td>10m</td><td><code>20:50–21:30</code> CCNA 55 <em>(#109–#110)</em> Wireless 1</td><td>10m</td><td><code>21:40–21:55</code> Recap notes</td></tr>
+              <tr><td><strong>D25 · Mon Jan 18</strong></td><td><code>20:00–20:40</code> CCNA 56 <em>(#111–#112)</em> Wireless 2</td><td>10m</td><td><code>20:50–21:30</code> CCNA 57 <em>(#113–#114)</em> Wireless Sec</td><td>10m</td><td><code>21:40–21:55</code> WPA2/3 recap</td></tr>
+              <tr><td><strong>D26 · Tue Jan 19</strong></td><td><code>20:00–20:40</code> CCNA 58 <em>(#115–#116)</em> Wireless Cfg</td><td>10m</td><td><code>20:50–21:30</code> CCNA 59 <em>(#117–#118)</em> Automation</td><td>10m</td><td><code>21:40–21:55</code> Lab / Anki</td></tr>
+              <tr><td><strong>D27 · Wed Jan 20</strong></td><td><code>20:00–20:40</code> CCNA 60 <em>(#119–#120)</em> JSON/YAML</td><td>10m</td><td><code>20:50–21:30</code> CCNA 61 <em>(#121–#122)</em> REST APIs</td><td>10m</td><td><code>21:40–21:55</code> Payload check</td></tr>
+              <tr><td><strong>D28 · Thu Jan 21</strong></td><td><code>20:00–20:40</code> CCNA 62 <em>(#123–#124)</em> SDN</td><td>10m</td><td><code>20:50–21:30</code> CCNA 63 <em>(#125–#126)</em> Ansible/etc</td><td>10m</td><td><code>21:40–21:55</code> Track complete</td></tr>
+              <tr><td><strong>D29 · Fri Jan 22</strong></td><td><code>20:00–20:45</code> <strong>Mega Lab</strong> Pt 1</td><td>15m</td><td><code>21:00–21:45</code> <strong>Mega Lab</strong> Pt 2</td><td>15m</td><td><code>22:00–22:45</code> Verify &amp; save</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- General Comments -->
+  <details open>
+    <summary>General Notes &amp; Comments</summary>
+    <div class="details-body">
+      <textarea id="generalNotes" class="notes-area" placeholder="Add blockers, skipped days, key takeaways, or timestamp bookmarks... (auto-saved in your browser)"></textarea>
+    </div>
+  </details>
+
+  <!-- Going Beyond -->
+  <details class="sec-dp">
+    <summary>Going Beyond: Rust &amp; Design Patterns (Optional Level-Up)</summary>
+    <div class="details-body">
+      <div class="grid-two">
+        <div class="subcard">
+          <h3><span class="badge badge-rust">Rust</span> Idiomatic Practice</h3>
+          <ul>
+            <li><strong>Rustlings:</strong> 10m/day compiler-driven drills (ownership, lifetimes, <code>Option</code>/<code>Result</code>, iterators).</li>
+            <li><strong>The Rust Book:</strong> Use Ch. 4 (Ownership), Ch. 8 (Collections), and Ch. 10 (Traits/Lifetimes) as reference beside <code>R3–R4</code>.</li>
+            <li><strong>Mini-project:</strong> Build a CLI <strong>subnet calculator</strong> or <strong>log parser</strong> tying Rust straight into CCNA!</li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3><span class="badge badge-dp">Design Patterns</span> Beyond OOP</h3>
+          <ul>
+            <li><strong>Re-implement 4 patterns in idiomatic Rust:</strong> Builder (method chaining), Strategy (<code>trait</code> / <code>dyn Trait</code>), State/Typestate (enums / generics), Observer/Command (closures &amp; channels).</li>
+            <li><strong>References:</strong> <em>Refactoring.Guru</em> for diagrams &amp; <code>rust-unofficial.github.io/patterns</code> for Rust-native idioms.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- Upcoming Roadmap -->
+  <details class="sec-green">
+    <summary>Upcoming Roadmap — Post-Plan (Jan 23 – Feb 19, 2027 · ~1h/evening)</summary>
+    <div class="details-body">
+      <div class="note" style="margin-top:0; margin-bottom:12px;">
+        After finishing the 29-day plan on <strong>Fri, Jan 22</strong>, use this light 4-week roadmap (<code>20:00–21:00</code>) to turn watched videos into real projects and exam readiness.
+      </div>
+      <table>
+        <thead><tr><th>Done</th><th>Week &amp; Dates</th><th>Focus</th><th>Goal / Deliverable</th><th>Time / Day</th><th>Comments</th></tr></thead>
+        <tbody>
+          <tr data-day="w5"><td class="check-cell"><input type="checkbox" /></td><td><strong>W5 · Jan 23–29</strong></td><td><span class="badge badge-rust">Rust Fluency</span></td><td><em>Rustlings</em> core + <em>The Rust Book</em> Ch. 4, 8, 10</td><td>~45–60m</td><td class="comment-cell"><input type="text" class="comment-input" placeholder="Note..." /></td></tr>
+          <tr data-day="w6"><td class="check-cell"><input type="checkbox" /></td><td><strong>W6 · Jan 30–Feb 5</strong></td><td><span class="badge badge-dp">Patterns in Rust</span></td><td>Builder, Strategy, Typestate &amp; Observer in Rust</td><td>~45–60m</td><td class="comment-cell"><input type="text" class="comment-input" placeholder="Note..." /></td></tr>
+          <tr data-day="w7"><td class="check-cell"><input type="checkbox" /></td><td><strong>W7 · Feb 6–12</strong></td><td><span class="badge badge-ccna">Cross-Track</span></td><td>Build a Rust CLI <strong>Subnet Calculator</strong> or Log Parser</td><td>~60m</td><td class="comment-cell"><input type="text" class="comment-input" placeholder="Note..." /></td></tr>
+          <tr data-day="w8"><td class="check-cell"><input type="checkbox" /></td><td><strong>W8 · Feb 13–19</strong></td><td><span class="badge badge-ccna">CCNA Prep</span></td><td>Redo tough Packet Tracer labs, Anki &amp; practice exams</td><td>~60m</td><td class="comment-cell"><input type="text" class="comment-input" placeholder="Note..." /></td></tr>
+        </tbody>
+      </table>
+      <div class="grid-two" style="margin-top:14px;">
+        <div class="subcard">
+          <h3><span class="badge badge-rust">Rust</span> &amp; <span class="badge badge-dp">Design Patterns</span></h3>
+          <ul style="margin:6px 0 0; padding-left:18px; font-size:0.86rem;">
+            <li><a href="https://doc.rust-lang.org/book/" target="_blank" rel="noopener">The Rust Programming Language ("The Book")</a></li>
+            <li><a href="https://github.com/rust-lang/rustlings" target="_blank" rel="noopener">Rustlings — Interactive Exercises</a></li>
+            <li><a href="https://doc.rust-lang.org/rust-by-example/" target="_blank" rel="noopener">Rust by Example</a></li>
+            <li><a href="https://google.github.io/comprehensive-rust/" target="_blank" rel="noopener">Comprehensive Rust (Google)</a></li>
+            <li><a href="https://refactoring.guru/design-patterns" target="_blank" rel="noopener">Refactoring.Guru — Design Patterns</a></li>
+            <li><a href="https://rust-unofficial.github.io/patterns/" target="_blank" rel="noopener">Rust Design Patterns (Idiomatic Guide)</a></li>
+          </ul>
+        </div>
+        <div class="subcard">
+          <h3><span class="badge badge-ccna">CCNA 200-301</span> Resources</h3>
+          <ul style="margin:6px 0 0; padding-left:18px; font-size:0.86rem;">
+            <li><a href="https://www.youtube.com/playlist?list=PLxbwE86jKRgMpuZuLBivzlM8s2Dk5lXBQ" target="_blank" rel="noopener">Jeremy's IT Lab — CCNA v1.1 Playlist</a></li>
+            <li><a href="https://www.netacad.com/cisco-packet-tracer" target="_blank" rel="noopener">Cisco Packet Tracer (NetAcad)</a></li>
+            <li><a href="https://learningnetwork.cisco.com/s/ccna-exam-topics" target="_blank" rel="noopener">Official CCNA 200-301 Exam Topics</a></li>
+            <li><a href="https://apps.ankiweb.net/" target="_blank" rel="noopener">Anki Flashcards</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- Cloud Live Sync -->
+  <details class="sec-indigo">
+    <summary>Cloud Live Sync (Free · Windows ↔ iPhone Real-Time) <span id="syncBadge" class="badge badge-work" style="margin-left:8px;">Local Only</span></summary>
+    <div class="details-body">
+      <div class="note" style="margin-top:0; margin-bottom:10px;">
+        Connect a free <strong>Firebase Firestore</strong> project once on Windows and once on iPhone to sync checkboxes, comments, notes, and custom clock schedules in real time (zero file sharing). See <code>SYNC_SETUP.md</code> for the 3-minute free setup.
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px; align-items:center;">
+        <label style="font-size:0.84rem;">Room ID: <input type="text" id="syncRoomInput" class="comment-input" style="width:180px;" placeholder="my-study-plan-01" /></label>
+        <button class="btn-export" onclick="connectCloudSync()">Connect &amp; Sync</button>
+        <button class="btn-reset" onclick="disconnectCloudSync()">Disconnect</button>
+      </div>
+      <textarea id="firebaseCfgInput" class="notes-area" style="min-height:85px; font-family:monospace; font-size:0.78rem;" placeholder='Paste your Firebase config JSON here, e.g. {"apiKey":"...","authDomain":"...","projectId":"..."}'></textarea>
+    </div>
+  </details>
+
+  <!-- Custom Schedule Builder -->
+  <details class="sec-amber">
+    <summary>Custom Schedule Builder — Full Per-Day Clock Freedom (D1–D29)</summary>
+    <div class="details-body">
+      <div class="note" style="margin-top:0; margin-bottom:10px;">
+        Edit any day's <strong>date</strong>, add/remove/resize <strong>individual sprint slots</strong>, or bump a day &amp; all remaining days forward (<code>+1d</code>). Your <strong>iPhone Reminders (.ics)</strong> export automatically uses your exact custom schedule!
+      </div>
+      <div style="margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button onclick="resetCustomSchedule()" class="btn-reset">Reset Schedule to Defaults</button>
+        <button onclick="downloadICS()" class="btn-export">Export Custom Calendar (.ics)</button>
+      </div>
+      <div id="scheduleBuilderContainer" style="display:grid; gap:10px;"></div>
+    </div>
+  </details>
+
+  <!-- Links -->
+  <details>
+    <summary>Quick Reference Links</summary>
+    <div class="details-body">
+      <p><strong>Rust:</strong> <code>R1</code> 01 Crashing Course/video1494787285.mp4 (2:14:19) · <code>R2</code> 02Basics/video1385994538.mp4 (1:57:30) · <code>R3</code> 03-Ownership,Referances,Struct/video1582594303.mp4 (1:44:56) · <code>R4</code> 04-Pacakges/video1368415235.mp4 (1:38:53)</p>
+      <p><strong>Design Patterns:</strong> <code>DP1</code> 01SOLID_UML_PlantUML/video1162666989.mp4 (2:47:56) · <code>DP2</code> 02Creational_Pattern/creational.mp4 (2:48:39) · <code>DP3</code> 03Structrual_Pattern/video1832711509.mp4 (1:45:14) · <code>DP4</code> 04Behavioural_Pattern Part1/video1486181662.mp4 (2:05:36) · <code>DP5</code> 05Behavioural_Pattern Part2/video1917885145.mp4 (2:23:23)</p>
+      <p><strong>CCNA Playlist:</strong> <a href="https://www.youtube.com/playlist?list=PLxbwE86jKRgMpuZuLBivzlM8s2Dk5lXBQ" target="_blank" rel="noopener">Jeremy's IT Lab — Free CCNA v1.1 200-301 Complete Course</a></p>
+    </div>
+  </details>
+  <footer>
+    Master Study Timetable · Rust · Design Patterns · CCNA 200-301 · Finalized Dec 24, 2026
+  </footer>
+</div>
+
+<script>
+  const STORAGE_KEY = "study_timetable_v3";
+  let storageAvailable = true;
+
+  function loadState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          checks: parsed && typeof parsed.checks === "object" && parsed.checks ? parsed.checks : {},
+          comments: parsed && typeof parsed.comments === "object" && parsed.comments ? parsed.comments : {},
+          generalNotes: parsed && typeof parsed.generalNotes === "string" ? parsed.generalNotes : "",
+          calTimes: parsed && typeof parsed.calTimes === "object" && parsed.calTimes ? parsed.calTimes : { vacAm: "09:30", vacPm: "14:30", work: "20:00", alert: 10 },
+          schedule: parsed && Array.isArray(parsed.schedule) ? parsed.schedule : null,
+          updatedAt: parsed && parsed.updatedAt ? parsed.updatedAt : 0
+        };
+      }
+    } catch (e) {
+      storageAvailable = false;
+    }
+    return { checks: {}, comments: {}, generalNotes: "", calTimes: { vacAm: "09:30", vacPm: "14:30", work: "20:00", alert: 10 }, schedule: null, updatedAt: 0 };
+  }
+
+  const state = loadState();
+  var syncDocRef = null;
+  var syncUnsub = null;
+  var pushTimer = null;
+  var applyingRemote = false;
+
+  function setSyncBadge(text, cls) {
+    var b = document.getElementById("syncBadge");
+    if (!b) return;
+    b.textContent = text;
+    b.className = "badge " + cls;
+  }
+
+  function saveState(skipCloud) {
+    state.updatedAt = Date.now();
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      storageAvailable = false;
+    }
+    if (!skipCloud && !applyingRemote && syncDocRef) {
+      clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () {
+        syncDocRef.set(state).then(function () {
+          setSyncBadge("Synced ✓", "badge-vac");
+        }).catch(function () {
+          setSyncBadge("Sync Error", "badge-rust");
+        });
+      }, 350);
+    }
+  }
+
+  document.querySelectorAll("details table").forEach(function (table) {
+    const headerRow = table.querySelector("thead tr");
+    if (!headerRow) return;
+    const isHourTable = /Morning Slot 1|Slot 1/i.test(headerRow.textContent);
+    const bodyRows = table.querySelectorAll("tbody tr");
+    if (isHourTable) {
+      const thDone = document.createElement("th");
+      thDone.textContent = "Done";
+      headerRow.insertBefore(thDone, headerRow.firstChild);
+      const thC = document.createElement("th");
+      thC.textContent = "Comments";
+      headerRow.appendChild(thC);
+      bodyRows.forEach(function (tr) {
+        const firstText = tr.cells[0] ? tr.cells[0].textContent : "";
+        const m = firstText.match(/\bD(\d+)\b/);
+        if (m) tr.dataset.day = "d" + m[1];
+        const tdDone = document.createElement("td");
+        tdDone.className = "check-cell";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        tdDone.appendChild(cb);
+        tr.insertBefore(tdDone, tr.firstChild);
+        const tdC = document.createElement("td");
+        tdC.className = "comment-cell";
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "comment-input";
+        inp.placeholder = "Note...";
+        tdC.appendChild(inp);
+        tr.appendChild(tdC);
+      });
+    } else if (table.querySelector("tbody tr[data-day]") && !/Comments/i.test(headerRow.textContent)) {
+      const thC = document.createElement("th");
+      thC.textContent = "Comments";
+      headerRow.appendChild(thC);
+      bodyRows.forEach(function (tr) {
+        const tdC = document.createElement("td");
+        tdC.className = "comment-cell";
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "comment-input";
+        inp.placeholder = "Note...";
+        tdC.appendChild(inp);
+        tr.appendChild(tdC);
+      });
+    }
+  });
+
+  const dayRows = Array.prototype.slice.call(document.querySelectorAll("tr[data-day]"));
+  const uniqueDays = [];
+  dayRows.forEach(function (r) {
+    if (uniqueDays.indexOf(r.dataset.day) === -1) uniqueDays.push(r.dataset.day);
+  });
+
+  function syncUI() {
+    let daysDone = 0, daysTotal = 0;
+    let weeksDone = 0, weeksTotal = 0;
+    uniqueDays.forEach(function (day) {
+      const checked = !!state.checks[day];
+      if (day.charAt(0) === "d") {
+        daysTotal++;
+        if (checked) daysDone++;
+      } else {
+        weeksTotal++;
+        if (checked) weeksDone++;
+      }
+      const note = state.comments[day] || "";
+      document.querySelectorAll('tr[data-day="' + day + '"]').forEach(function (row) {
+        row.classList.toggle("done", checked);
+        const cb = row.querySelector("input[type='checkbox']");
+        if (cb) cb.checked = checked;
+        const inp = row.querySelector(".comment-input");
+        if (inp && document.activeElement !== inp) inp.value = note;
+      });
+    });
+    const pct = daysTotal ? Math.round((daysDone / daysTotal) * 100) : 0;
+    document.getElementById("progressFill").style.width = pct + "%";
+    document.getElementById("progressText").textContent =
+      daysDone + " / " + daysTotal + " days (" + pct + "%)" +
+      (weeksTotal ? " · " + weeksDone + " / " + weeksTotal + " roadmap wks" : "");
+  }
+
+  dayRows.forEach(function (row) {
+    const id = row.dataset.day;
+    const cb = row.querySelector("input[type='checkbox']");
+    if (cb) {
+      cb.addEventListener("change", function () {
+        state.checks[id] = cb.checked;
+        saveState();
+        syncUI();
+      });
+    }
+    const inp = row.querySelector(".comment-input");
+    if (inp) {
+      inp.addEventListener("input", function () {
+        state.comments[id] = inp.value;
+        saveState();
+        document.querySelectorAll('tr[data-day="' + id + '"] .comment-input').forEach(function (other) {
+          if (other !== inp) other.value = inp.value;
+        });
+      });
+    }
+  });
+
+  const notesEl = document.getElementById("generalNotes");
+  notesEl.value = state.generalNotes || "";
+  notesEl.addEventListener("input", function () {
+    state.generalNotes = notesEl.value;
+    saveState();
+  });
+
+  function toggleAll(open) {
+    document.querySelectorAll("details").forEach(function (d) { d.open = open; });
+  }
+
+  function applyTheme(light) {
+    document.body.classList.toggle("light", !!light);
+    const btn = document.getElementById("themeBtn");
+    if (btn) btn.textContent = light ? "Dark Mode" : "Light Mode";
+  }
+
+  function toggleTheme() {
+    const next = !document.body.classList.contains("light");
+    applyTheme(next);
+    try { window.localStorage.setItem("study_timetable_theme", next ? "light" : "dark"); } catch (e) {}
+  }
+
+  try {
+    if (window.localStorage.getItem("study_timetable_theme") === "light") applyTheme(true);
+  } catch (e) {}
+
+  const calVacAmEl = document.getElementById("calVacAm");
+  const calVacPmEl = document.getElementById("calVacPm");
+  const calWorkEl = document.getElementById("calWorkStart");
+  const calAlertEl = document.getElementById("calAlertMin");
+  if (!state.calTimes) state.calTimes = { vacAm: "09:30", vacPm: "14:30", work: "20:00", alert: 10 };
+  if (calVacAmEl) calVacAmEl.value = state.calTimes.vacAm || "09:30";
+  if (calVacPmEl) calVacPmEl.value = state.calTimes.vacPm || "14:30";
+  if (calWorkEl) calWorkEl.value = state.calTimes.work || "20:00";
+  if (calAlertEl) calAlertEl.value = state.calTimes.alert != null ? state.calTimes.alert : 10;
+  [calVacAmEl, calVacPmEl, calWorkEl, calAlertEl].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener("change", function () {
+      state.calTimes = {
+        vacAm: calVacAmEl ? calVacAmEl.value || "09:30" : "09:30",
+        vacPm: calVacPmEl ? calVacPmEl.value || "14:30" : "14:30",
+        work: calWorkEl ? calWorkEl.value || "20:00" : "20:00",
+        alert: calAlertEl ? Math.max(0, parseInt(calAlertEl.value, 10) || 0) : 10
+      };
+      saveState();
+    });
+  });
+
+  function shiftIcsTime(dateStr, baseHHMM, durMin) {
+    var parts = (baseHHMM || "20:00").split(":");
+    var startMin = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+    var endMin = startMin + durMin;
+    function fmt(total) {
+      var h = Math.floor(total / 60) % 24;
+      var m = total % 60;
+      return (h < 10 ? "0" : "") + h + (m < 10 ? "0" : "") + m + "00";
+    }
+    var endDate = dateStr;
+    if (endMin >= 1440) {
+      var y = parseInt(dateStr.slice(0, 4), 10);
+      var mo = parseInt(dateStr.slice(4, 6), 10) - 1;
+      var da = parseInt(dateStr.slice(6, 8), 10) + Math.floor(endMin / 1440);
+      var dt = new Date(y, mo, da);
+      endDate = dt.getFullYear() + ("0" + (dt.getMonth() + 1)).slice(-2) + ("0" + dt.getDate()).slice(-2);
+    }
+    return [dateStr + "T" + fmt(startMin), endDate + "T" + fmt(endMin)];
+  }
+
+  var DEFAULT_SCHEDULE = [
+    {id:"d1",date:"2026-12-25",slots:[{start:"09:30",end:"11:32",label:"Rust R1 (Full Crash Course)"},{start:"14:30",end:"16:05",label:"CCNA 1–2 (Vid #1–#4) Devices & Cables"}]},
+    {id:"d2",date:"2026-12-26",slots:[{start:"09:30",end:"11:19",label:"Rust R2 (Basics)"},{start:"14:30",end:"16:55",label:"CCNA 3–5 (Vid #5–#10) OSI, CLI, Eth Pt 1"}]},
+    {id:"d3",date:"2026-12-27",slots:[{start:"09:30",end:"11:07",label:"Rust R3 (Ownership & Structs)"},{start:"14:30",end:"16:55",label:"CCNA 6–8 (Vid #11–#16) Eth Pt 2, IPv4"}]},
+    {id:"d4",date:"2026-12-28",slots:[{start:"09:30",end:"11:04",label:"Rust R4 (Packages) — Rust Done!"},{start:"14:30",end:"16:55",label:"CCNA 9–11 (Vid #17–#22) Switch Int, IPv4 Hdr, Routing"}]},
+    {id:"d5",date:"2026-12-29",slots:[{start:"09:30",end:"12:09",label:"DP1 (SOLID, UML, PlantUML)"},{start:"14:30",end:"16:05",label:"CCNA 12–13 (Vid #23–#26) Life of Packet, Subnet 1"}]},
+    {id:"d6",date:"2026-12-30",slots:[{start:"09:30",end:"12:10",label:"DP2 (Creational Patterns)"},{start:"14:30",end:"16:05",label:"CCNA 14–15 (Vid #27–#30) Subnet 2, VLSM"}]},
+    {id:"d7",date:"2026-12-31",slots:[{start:"09:30",end:"11:07",label:"DP3 (Structural Patterns)"},{start:"14:30",end:"16:55",label:"CCNA 16–18 (Vid #31–#36) VLANs Pt 1–3"}]},
+    {id:"d8",date:"2027-01-01",slots:[{start:"09:30",end:"11:26",label:"DP4 (Behavioural Pt 1)"},{start:"14:30",end:"16:05",label:"CCNA 19–20 (Vid #37–#40) DTP/VTP, STP Pt 1"}]},
+    {id:"d9",date:"2027-01-02",slots:[{start:"09:30",end:"11:40",label:"DP5 (Behavioural Pt 2) — DP Done!"},{start:"14:30",end:"16:05",label:"CCNA 21–22 (Vid #41–#44) STP Pt 2, RSTP"}]},
+    {id:"d10",date:"2027-01-03",slots:[{start:"09:30",end:"13:00",label:"CCNA 23–26 (Vid #45–#52) EtherCh–OSPF 1"},{start:"14:30",end:"15:20",label:"CCNA 27 (Vid #53–#54) + Anki"}]},
+    {id:"d11",date:"2027-01-04",slots:[{start:"20:00",end:"20:40",label:"CCNA 28 (Vid #55–#56) OSPF 3"},{start:"20:50",end:"21:30",label:"CCNA 29 (Vid #57–#58) FHRP"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d12",date:"2027-01-05",slots:[{start:"20:00",end:"20:40",label:"CCNA 30 (Vid #59–#60) TCP/UDP"},{start:"20:50",end:"21:30",label:"CCNA 31 (Vid #61–#62) IPv6 1"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d13",date:"2027-01-06",slots:[{start:"20:00",end:"20:40",label:"CCNA 32 (Vid #63–#64) IPv6 2"},{start:"20:50",end:"21:30",label:"CCNA 33 (Vid #65–#66) IPv6 3"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d14",date:"2027-01-07",slots:[{start:"20:00",end:"20:40",label:"CCNA 34 (Vid #67–#68) Std ACL"},{start:"20:50",end:"21:30",label:"CCNA 35 (Vid #69–#70) Ext ACL"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d15",date:"2027-01-08",slots:[{start:"20:00",end:"20:40",label:"CCNA 36 (Vid #71–#72) CDP/LLDP"},{start:"20:50",end:"21:30",label:"CCNA 37 (Vid #73–#74) NTP"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d16",date:"2027-01-09",slots:[{start:"20:00",end:"20:40",label:"CCNA 38 (Vid #75–#76) DNS"},{start:"20:50",end:"21:30",label:"CCNA 39 (Vid #77–#78) DHCP"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d17",date:"2027-01-10",slots:[{start:"20:00",end:"20:40",label:"CCNA 40 (Vid #79–#80) SNMP"},{start:"20:50",end:"21:30",label:"CCNA 41 (Vid #81–#82) Syslog"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d18",date:"2027-01-11",slots:[{start:"20:00",end:"20:40",label:"CCNA 42 (Vid #83–#84) SSH"},{start:"20:50",end:"21:30",label:"CCNA 43 (Vid #85–#86) FTP/TFTP"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d19",date:"2027-01-12",slots:[{start:"20:00",end:"20:40",label:"CCNA 44 (Vid #87–#88) NAT Pt 1"},{start:"20:50",end:"21:30",label:"CCNA 45 (Vid #89–#90) NAT Pt 2"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d20",date:"2027-01-13",slots:[{start:"20:00",end:"20:40",label:"CCNA 46 (Vid #91–#92) QoS Pt 1"},{start:"20:50",end:"21:30",label:"CCNA 47 (Vid #93–#94) QoS Pt 2"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d21",date:"2027-01-14",slots:[{start:"20:00",end:"20:40",label:"CCNA 48 (Vid #95–#96) Sec. Fund."},{start:"20:50",end:"21:30",label:"CCNA 49 (Vid #97–#98) Port Sec."},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d22",date:"2027-01-15",slots:[{start:"20:00",end:"20:40",label:"CCNA 50 (Vid #99–#100) DHCP Snoop"},{start:"20:50",end:"21:30",label:"CCNA 51 (Vid #101–#102) DAI"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d23",date:"2027-01-16",slots:[{start:"20:00",end:"20:40",label:"CCNA 52 (Vid #103–#104) LAN Arch"},{start:"20:50",end:"21:30",label:"CCNA 53 (Vid #105–#106) WAN Arch"},{start:"21:40",end:"21:55",label:"Recap"}]},
+    {id:"d24",date:"2027-01-17",slots:[{start:"20:00",end:"20:40",label:"CCNA 54 (Vid #107–#108) Virt/Cloud"},{start:"20:50",end:"21:30",label:"CCNA 55 (Vid #109–#110) Wireless 1"},{start:"21:40",end:"21:55",label:"Recap"}]},
+    {id:"d25",date:"2027-01-18",slots:[{start:"20:00",end:"20:40",label:"CCNA 56 (Vid #111–#112) Wireless 2"},{start:"20:50",end:"21:30",label:"CCNA 57 (Vid #113–#114) Wireless Sec"},{start:"21:40",end:"21:55",label:"Recap"}]},
+    {id:"d26",date:"2027-01-19",slots:[{start:"20:00",end:"20:40",label:"CCNA 58 (Vid #115–#116) Wireless Cfg"},{start:"20:50",end:"21:30",label:"CCNA 59 (Vid #117–#118) Automation"},{start:"21:40",end:"21:55",label:"Lab / Anki"}]},
+    {id:"d27",date:"2027-01-20",slots:[{start:"20:00",end:"20:40",label:"CCNA 60 (Vid #119–#120) JSON/YAML"},{start:"20:50",end:"21:30",label:"CCNA 61 (Vid #121–#122) REST APIs"},{start:"21:40",end:"21:55",label:"Payload check"}]},
+    {id:"d28",date:"2027-01-21",slots:[{start:"20:00",end:"20:40",label:"CCNA 62 (Vid #123–#124) SDN"},{start:"20:50",end:"21:30",label:"CCNA 63 (Vid #125–#126) Ansible/etc"},{start:"21:40",end:"21:55",label:"All Videos Done!"}]},
+    {id:"d29",date:"2027-01-22",slots:[{start:"20:00",end:"20:45",label:"CCNA Mega Lab Pt 1"},{start:"21:00",end:"21:45",label:"CCNA Mega Lab Pt 2"},{start:"22:00",end:"22:45",label:"CCNA Mega Lab Verify"}]}
+  ];
+
+  function getSchedule() {
+    if (!Array.isArray(state.schedule) || !state.schedule.length) {
+      state.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+    }
+    return state.schedule;
+  }
+
+  function addDaysToISO(iso, delta) {
+    var p = iso.split("-");
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + delta);
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+
+  function slotMinutes(s) {
+    var a = (s.start || "00:00").split(":"), b = (s.end || "00:00").split(":");
+    var diff = (parseInt(b[0],10)*60 + parseInt(b[1],10)) - (parseInt(a[0],10)*60 + parseInt(a[1],10));
+    return diff > 0 ? diff : 0;
+  }
+
+  function renderScheduleBuilder() {
+    var box = document.getElementById("scheduleBuilderContainer");
+    if (!box) return;
+    var sched = getSchedule();
+    box.innerHTML = "";
+    sched.forEach(function (day, di) {
+      var card = document.createElement("div");
+      card.className = "subcard";
+      var totalMin = 0;
+      day.slots.forEach(function (s) { totalMin += slotMinutes(s); });
+      var hrs = Math.floor(totalMin / 60), mins = totalMin % 60;
+      var top = document.createElement("div");
+      top.style.cssText = "display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin-bottom:8px;";
+      top.innerHTML = '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;"><strong>' + day.id.toUpperCase() + '</strong>' +
+        '<input type="date" value="' + day.date + '" class="comment-input" style="width:auto;" data-di="' + di + '" data-field="date" />' +
+        '<span class="badge badge-ccna">' + (hrs ? hrs + "h " : "") + mins + 'm</span></div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+        '<button type="button" onclick="shiftFromDay(' + di + ',-1)">-1d</button>' +
+        '<button type="button" onclick="shiftFromDay(' + di + ',1)">+1d</button>' +
+        '<button type="button" class="btn-export" onclick="addSlot(' + di + ')">+ Sprint</button></div>';
+      card.appendChild(top);
+      day.slots.forEach(function (sl, si) {
+        var row = document.createElement("div");
+        row.style.cssText = "display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px;";
+        var stIn = document.createElement("input"); stIn.type = "time"; stIn.value = sl.start; stIn.className = "comment-input"; stIn.style.width = "auto";
+        var enIn = document.createElement("input"); enIn.type = "time"; enIn.value = sl.end; enIn.className = "comment-input"; enIn.style.width = "auto";
+        var lbIn = document.createElement("input"); lbIn.type = "text"; lbIn.value = sl.label; lbIn.className = "comment-input"; lbIn.style.cssText = "flex:1 1 200px;";
+        var delB = document.createElement("button"); delB.type = "button"; delB.textContent = "×"; delB.className = "btn-reset"; delB.style.padding = "4px 8px";
+        stIn.addEventListener("change", function () { sl.start = stIn.value; saveState(); renderScheduleBuilder(); });
+        enIn.addEventListener("change", function () { sl.end = enIn.value; saveState(); renderScheduleBuilder(); });
+        lbIn.addEventListener("change", function () { sl.label = lbIn.value; saveState(); });
+        delB.addEventListener("click", function () { day.slots.splice(si, 1); saveState(); renderScheduleBuilder(); });
+        row.appendChild(stIn); row.appendChild(document.createTextNode("–")); row.appendChild(enIn); row.appendChild(lbIn); row.appendChild(delB);
+        card.appendChild(row);
+      });
+      var dateIn = top.querySelector('input[data-field="date"]');
+      dateIn.addEventListener("change", function () { day.date = dateIn.value; saveState(); });
+      box.appendChild(card);
+    });
+  }
+
+  function shiftFromDay(idx, delta) {
+    var sched = getSchedule();
+    for (var i = idx; i < sched.length; i++) {
+      sched[i].date = addDaysToISO(sched[i].date, delta);
+    }
+    saveState();
+    renderScheduleBuilder();
+  }
+
+  function addSlot(di) {
+    var sched = getSchedule();
+    var last = sched[di].slots[sched[di].slots.length - 1];
+    var st = last ? last.end : "20:00";
+    var parts = st.split(":");
+    var endM = (parseInt(parts[0],10)*60 + parseInt(parts[1],10) + 30) % 1440;
+    var en = ("0"+Math.floor(endM/60)).slice(-2) + ":" + ("0"+(endM%60)).slice(-2);
+    sched[di].slots.push({ start: st, end: en, label: "Custom Sprint" });
+    saveState();
+    renderScheduleBuilder();
+  }
+
+  function resetCustomSchedule() {
+    if (!confirm("Reset all custom dates & sprint slots back to default?")) return;
+    state.schedule = JSON.parse(JSON.stringify(DEFAULT_SCHEDULE));
+    saveState();
+    renderScheduleBuilder();
+  }
+
+  function downloadICS() {
+    var ct = state.calTimes || { alert: 10 };
+    var alertMin = Math.max(0, parseInt(ct.alert, 10) || 0);
+    var sched = getSchedule();
+    var lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Study Timetable//EN","CALSCALE:GREGORIAN","X-WR-CALNAME:Study Plan (Rust · DP · CCNA)"];
+    var idx = 0;
+    sched.forEach(function (day) {
+      var dStr = (day.date || "2026-12-25").replace(/-/g, "");
+      day.slots.forEach(function (sl) {
+        var sT = (sl.start || "20:00").replace(":", "") + "00";
+        var eT = (sl.end || "20:30").replace(":", "") + "00";
+        var title = day.id.toUpperCase() + " · " + sl.label;
+        lines.push("BEGIN:VEVENT","UID:st-" + day.id + "-" + (idx++) + "@studyplan","DTSTAMP:20261224T193000Z","DTSTART:" + dStr + "T" + sT,"DTEND:" + dStr + "T" + eT,"SUMMARY:" + title,"DESCRIPTION:Custom scheduled sprint from Study Timetable","BEGIN:VALARM","TRIGGER:-PT" + alertMin + "M","ACTION:DISPLAY","DESCRIPTION:" + title + " starts in " + alertMin + " min","END:VALARM","END:VEVENT");
+      });
+    });
+    lines.push("END:VCALENDAR");
+    var blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "study_reminders.ics";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  // Firebase Firestore Live Sync (Free Spark Tier)
+  var SYNC_CFG_KEY = "study_timetable_firebase_cfg";
+  function loadScriptOnce(src, cb) {
+    if (document.querySelector('script[src="' + src + '"]')) { cb(); return; }
+    var s = document.createElement("script"); s.src = src; s.onload = cb; s.onerror = function () { setSyncBadge("CDN Blocked", "badge-rust"); };
+    document.head.appendChild(s);
+  }
+
+  function initFirebaseSync(cfgObj, roomId) {
+    if (!cfgObj || !cfgObj.apiKey || !cfgObj.projectId || !roomId) {
+      setSyncBadge("Invalid Config", "badge-rust");
+      return;
+    }
+    setSyncBadge("Connecting...", "badge-work");
+    loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js", function () {
+      loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js", function () {
+        try {
+          if (!firebase.apps.length) firebase.initializeApp(cfgObj);
+          var db = firebase.firestore();
+          if (syncUnsub) syncUnsub();
+          syncDocRef = db.collection("timetables").doc(roomId);
+          syncUnsub = syncDocRef.onSnapshot(function (snap) {
+            if (!snap.exists) {
+              syncDocRef.set(state);
+              setSyncBadge("Synced ✓", "badge-vac");
+              return;
+            }
+            var remote = snap.data();
+            if (remote && (remote.updatedAt || 0) > (state.updatedAt || 0)) {
+              applyingRemote = true;
+              state.checks = remote.checks || {};
+              state.comments = remote.comments || {};
+              state.generalNotes = remote.generalNotes || "";
+              state.calTimes = remote.calTimes || state.calTimes;
+              if (Array.isArray(remote.schedule)) state.schedule = remote.schedule;
+              state.updatedAt = remote.updatedAt;
+              notesEl.value = state.generalNotes;
+              saveState(true);
+              syncUI();
+              renderScheduleBuilder();
+              applyingRemote = false;
+            }
+            setSyncBadge("Synced ✓", "badge-vac");
+          }, function () {
+            setSyncBadge("Sync Error", "badge-rust");
+          });
+        } catch (err) {
+          setSyncBadge("Init Error", "badge-rust");
+        }
+      });
+    });
+  }
+
+  function connectCloudSync() {
+    var raw = (document.getElementById("firebaseCfgInput").value || "").trim();
+    var room = (document.getElementById("syncRoomInput").value || "").trim();
+    try {
+      var cfg = JSON.parse(raw);
+      try { window.localStorage.setItem(SYNC_CFG_KEY, JSON.stringify({ cfg: cfg, room: room })); } catch (e) {}
+      initFirebaseSync(cfg, room);
+    } catch (e) {
+      alert("Please paste valid Firebase config JSON and a Room ID.");
+    }
+  }
+
+  function disconnectCloudSync() {
+    if (syncUnsub) { syncUnsub(); syncUnsub = null; }
+    syncDocRef = null;
+    try { window.localStorage.removeItem(SYNC_CFG_KEY); } catch (e) {}
+    setSyncBadge("Local Only", "badge-work");
+  }
+
+  try {
+    var savedSync = window.localStorage.getItem(SYNC_CFG_KEY);
+    if (savedSync) {
+      var sObj = JSON.parse(savedSync);
+      document.getElementById("firebaseCfgInput").value = JSON.stringify(sObj.cfg);
+      document.getElementById("syncRoomInput").value = sObj.room || "";
+      initFirebaseSync(sObj.cfg, sObj.room);
+    }
+  } catch (e) {}
+
+  renderScheduleBuilder();
+
+  function exportProgress() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "study_progress.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById("importFile").addEventListener("change", function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!imported || typeof imported !== "object") throw new Error("Invalid format");
+        state.checks = imported.checks && typeof imported.checks === "object" ? imported.checks : {};
+        state.comments = imported.comments && typeof imported.comments === "object" ? imported.comments : {};
+        state.generalNotes = typeof imported.generalNotes === "string" ? imported.generalNotes : "";
+        notesEl.value = state.generalNotes;
+        saveState();
+        syncUI();
+        alert("Progress imported successfully!");
+      } catch (err) {
+        alert("Could not import file — please select a valid study_progress.json backup.");
+      }
+      e.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  function resetProgress() {
+    if (!confirm("Clear all checked days and comments?")) return;
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    state.checks = {};
+    state.comments = {};
+    state.generalNotes = "";
+    notesEl.value = "";
+    syncUI();
+  }
+
+  if (!storageAvailable) {
+    const header = document.querySelector("header");
+    if (header) {
+      const warn = document.createElement("div");
+      warn.className = "note";
+      warn.style.borderLeftColor = "#fbbf24";
+      warn.style.background = "rgba(251, 191, 36, 0.12)";
+      warn.innerHTML = "<strong>Heads up:</strong> This viewer blocks auto-save (<code>localStorage</code>). Everything still works — use <strong>Export Progress</strong> before closing, or open directly in <strong>Chrome / Safari</strong>.";
+      header.appendChild(warn);
+    }
+  }
+
+  syncUI();
+</script>
+</body>
+</html>
