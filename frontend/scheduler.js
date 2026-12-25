@@ -159,11 +159,13 @@ window.PlannerEngine = (function () {
       { id: "dp3", track: "DP", title: "DP3 — Structural Patterns", min1x: 105, note: "02_Structural.pdf" },
       { id: "dp4", track: "DP", title: "DP4 — Behavioural Patterns Pt 1", min1x: 126, note: "Part 1" },
       { id: "dp5", track: "DP", title: "DP5 — Behavioural Patterns Pt 2", min1x: 143, note: "03_Behavioral.pptx" },
-      // Domain 2: Embedded / RTOS (Official BlackBerry QNX curriculum: 12.5 hrs total)
-      { id: "qnx5", track: "QNX", title: "QNX 5 — Interprocess Communication (IPC)", min1x: 420, note: "Official QNX module (7h)" },
-      { id: "qnx6", track: "QNX", title: "QNX 6 — POSIX IPC in QNX", min1x: 120, note: "Official QNX module (2h)" },
-      { id: "qnx7", track: "QNX", title: "QNX 7 — Comparing QNX IPC Methods", min1x: 30, note: "Official QNX module (30m)" },
-      { id: "qnx8", track: "QNX", title: "QNX 8 — Introduction to Resource Managers", min1x: 180, note: "Official QNX module (3h)" }
+      // Domain 2: Embedded / RTOS (Official BlackBerry QNX Realtime Programming, IPC → Deployment: ~19h)
+      { id: "qnx5", track: "QNX", title: "QNX 5 — Interprocess Communication (IPC)", min1x: 420, note: "Official module (7h): MsgSend/Receive/Reply, Pulses, Shared Mem" },
+      { id: "qnx6", track: "QNX", title: "QNX 6 — POSIX IPC & Comparing IPC Methods", min1x: 150, note: "Official modules (2h + 30m)" },
+      { id: "qnx7", track: "QNX", title: "QNX 7 — Timers, Clocks & Timeouts", min1x: 120, note: "Official module (~2h): periodic timers & timer_timeout" },
+      { id: "qnx8", track: "QNX", title: "QNX 8 — Hardware Programming & Interrupts", min1x: 150, note: "Official module (~2.5h): MMIO, InterruptAttach/Wait, DMA" },
+      { id: "qnx9", track: "QNX", title: "QNX 9 — Introduction to Resource Managers", min1x: 180, note: "Official module (3h): POSIX namespace & custom drivers" },
+      { id: "qnx10", track: "QNX", title: "QNX 10 — Building & Deploying QNX OS Images", min1x: 120, note: "Official module (~2h): boot/IFS images & target deployment" }
     ];
     // Domain 3: Networking (CCNA runs cleanly in parallel with Software/QNX)
     for (var i = 1; i <= 63; i++) {
