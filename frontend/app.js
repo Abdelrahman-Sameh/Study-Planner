@@ -29,6 +29,22 @@
   var state = loadState();
   var syncDocRef = null, syncUnsub = null, pushTimer = null, applyingRemote = false;
 
+  function showToast(msg) {
+    var toast = document.getElementById("toastNotification");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "toastNotification";
+      toast.className = "toast-pill";
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () {
+      toast.classList.remove("show");
+    }, 2800);
+  }
+
   function setSyncUI(pillText, pillClass, diagText) {
     var pill = document.getElementById("syncPill");
     if (pill) { pill.textContent = pillText; pill.className = "badge " + pillClass; }
@@ -36,7 +52,81 @@
     if (diag && diagText) diag.textContent = diagText;
   }
 
-  function saveState(skipCloud) {
+  /**
+   * Intelligently merges local progress into incoming remote state.
+   * Ensures completed sprint checkboxes and user comments from either device are never lost.
+   */
+  function mergeStates(local, remote) {
+    if (!local || !Array.isArray(local.schedule)) return remote;
+    if (!remote || !Array.isArray(remote.schedule)) return local;
+
+    var merged = JSON.parse(JSON.stringify(remote));
+    var localDone = {};
+    var localComments = {};
+
+    local.schedule.forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var key = (d.date || "") + "::" + (s.title || "");
+        if (s.done) {
+          localDone[key] = true;
+          if (s.id) localDone[s.id] = true;
+        }
+        if (s.comment) {
+          localComments[key] = s.comment;
+          if (s.id) localComments[s.id] = s.comment;
+        }
+      });
+    });
+
+    var hasLocalAdditions = false;
+    merged.schedule.forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        var key = (d.date || "") + "::" + (s.title || "");
+        var wasDoneLocally = !!(localDone[key] || (s.id && localDone[s.id]));
+        if (!s.done && wasDoneLocally) {
+          s.done = true;
+          hasLocalAdditions = true;
+        }
+        if (!s.comment) {
+          var c = localComments[key] || (s.id ? localComments[s.id] : "");
+          if (c) {
+            s.comment = c;
+            hasLocalAdditions = true;
+          }
+        }
+      });
+    });
+
+    if (local.notes && (!merged.notes || (local.notes !== merged.notes && (local.updatedAt || 0) > (merged.updatedAt || 0)))) {
+      merged.notes = local.notes;
+      hasLocalAdditions = true;
+    }
+
+    // If local offline work was merged in, bump rev and immediately schedule push to cloud
+    if (hasLocalAdditions) {
+      merged.rev = Math.max(merged.rev || 0, local.rev || 0) + 1;
+      merged.updatedAt = Date.now();
+      setTimeout(function () {
+        if (syncDocRef && !applyingRemote) {
+          syncDocRef.set(JSON.parse(JSON.stringify(merged))).catch(function () {});
+        }
+      }, 50);
+    }
+
+    return merged;
+  }
+
+  function flushPendingSync() {
+    if (pushTimer && syncDocRef && !applyingRemote) {
+      clearTimeout(pushTimer);
+      pushTimer = null;
+      try {
+        syncDocRef.set(JSON.parse(JSON.stringify(state))).catch(function () {});
+      } catch (e) {}
+    }
+  }
+
+  function saveState(skipCloud, immediate) {
     if (!applyingRemote && !skipCloud) {
       state.rev = (state.rev || 0) + 1;
       state.updatedAt = Date.now();
@@ -44,14 +134,21 @@
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
     if (!skipCloud && !applyingRemote && syncDocRef) {
       clearTimeout(pushTimer);
-      setSyncUI("Syncing…", "badge-warn", "Pushing rev #" + state.rev + " to Firebase…");
-      pushTimer = setTimeout(function () {
+      var doPush = function () {
+        pushTimer = null;
+        setSyncUI("Syncing…", "badge-warn", "Pushing rev #" + state.rev + " to Firebase…");
         syncDocRef.set(JSON.parse(JSON.stringify(state))).then(function () {
           setSyncUI("Synced ✓", "badge-ok", "Synced rev #" + state.rev + " at " + new Date().toLocaleTimeString());
         }).catch(function (err) {
           setSyncUI("Error", "badge-err", "Push failed: " + (err && err.message ? err.message : err));
         });
-      }, 300);
+      };
+      if (immediate) {
+        doPush();
+      } else {
+        setSyncUI("Syncing…", "badge-warn", "Pushing rev #" + state.rev + "…");
+        pushTimer = setTimeout(doPush, 200);
+      }
     }
   }
 
@@ -97,7 +194,7 @@
     var cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = !!slot.done;
-    cb.addEventListener("change", function () { slot.done = cb.checked; saveState(); renderAll(); });
+    cb.addEventListener("change", function () { slot.done = cb.checked; saveState(false, true); renderAll(); });
 
     var tSpan = document.createElement("span");
     tSpan.className = "slot-time";
@@ -129,13 +226,14 @@
     stIn.addEventListener("change", function () {
       slot.start = stIn.value;
       E.reflowDay(day, si, state.rules, 10);
-      saveState();
+      saveState(false, true);
       renderAll();
     });
     // Adjust duration AND reflow all following slots whenever end time changes!
     enIn.addEventListener("change", function () {
       var diff = E.toMin(enIn.value) - E.toMin(slot.start);
-      if (diff > 0) {
+      if (diff <= 0) diff += 1440; // smoothly handle crossing midnight (e.g. 23:30 to 00:30)
+      if (diff > 0 && diff < 1440) {
         slot.dur = diff;
         slot.end = enIn.value;
         if (si + 1 < day.slots.length) {
@@ -143,12 +241,12 @@
           day.slots[si + 1].start = E.fmtTime(nextStart);
           E.reflowDay(day, si + 1, state.rules, 10);
         }
-        saveState();
+        saveState(false, true);
         renderAll();
       }
     });
     cmIn.addEventListener("change", function () { slot.comment = cmIn.value; saveState(); });
-    delB.addEventListener("click", function () { day.slots.splice(si, 1); saveState(); renderAll(); });
+    delB.addEventListener("click", function () { day.slots.splice(si, 1); saveState(false, true); renderAll(); });
 
     right.appendChild(stIn);
     right.appendChild(document.createTextNode("–"));
@@ -455,13 +553,64 @@
     state.notes = this.value; saveState();
   });
 
-  // --- Firebase Live Sync (monotonic rev #) ---
+  // --- Firebase Live Sync (monotonic rev # & resilient mobile lifecycle) ---
   function loadScript(src, cb) {
     if (document.querySelector('script[src="' + src + '"]')) { cb(); return; }
     var sc = document.createElement("script"); sc.src = src; sc.onload = cb;
     sc.onerror = function () { setSyncUI("Error", "badge-err", "Could not load Firebase SDK."); };
     document.head.appendChild(sc);
   }
+
+  var lastWakeCheck = 0;
+  function checkActiveSyncOnWake() {
+    var now = Date.now();
+    if (now - lastWakeCheck < 1500) return;
+    lastWakeCheck = now;
+    if (!syncDocRef) return;
+    if (navigator.onLine === false) {
+      setSyncUI("Offline", "badge-warn", "Offline — changes saved locally.");
+      return;
+    }
+    flushPendingSync();
+    syncDocRef.get({ source: "server" }).then(function (snap) {
+      if (!snap || !snap.exists) return;
+      var remote = snap.data();
+      var rRev = remote && typeof remote.rev === "number" ? remote.rev : 0;
+      var lRev = state.rev || 0;
+      if (rRev > lRev || (rRev === lRev && (remote.updatedAt || 0) > (state.updatedAt || 0))) {
+        applyingRemote = true;
+        state = mergeStates(state, remote);
+        saveState(true);
+        renderAll();
+        applyingRemote = false;
+        showToast("Pulled cloud updates (rev #" + (state.rev || rRev) + ")");
+        setSyncUI("Synced ✓", "badge-ok", "Pulled server rev #" + rRev + " on wake · " + new Date().toLocaleTimeString());
+      }
+    }).catch(function (err) {
+      console.warn("Wake server check:", err);
+    });
+  }
+
+  // Lifecycle listeners to survive iOS Safari background suspension & network switches
+  window.addEventListener("pagehide", flushPendingSync);
+  window.addEventListener("beforeunload", flushPendingSync);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") {
+      flushPendingSync();
+    } else if (document.visibilityState === "visible") {
+      checkActiveSyncOnWake();
+    }
+  });
+  window.addEventListener("focus", checkActiveSyncOnWake);
+  window.addEventListener("pageshow", checkActiveSyncOnWake);
+  window.addEventListener("online", function () {
+    setSyncUI("Reconnecting…", "badge-warn", "Network restored. Connecting to cloud…");
+    checkActiveSyncOnWake();
+  });
+  window.addEventListener("offline", function () {
+    setSyncUI("Offline", "badge-warn", "No internet connection. Changes saved locally.");
+  });
+
   function initSync(cfg, room) {
     if (!cfg || !cfg.apiKey || !cfg.projectId || !room) {
       setSyncUI("Bad Config", "badge-err", "Missing apiKey, projectId, or Room ID.");
@@ -473,6 +622,12 @@
         try {
           if (!firebase.apps.length) firebase.initializeApp(cfg);
           var db = firebase.firestore();
+
+          // Enable offline cache persistence across reloads & spotty cellular connection
+          try {
+            db.enablePersistence({ synchronizeTabs: true }).catch(function () {});
+          } catch (e) {}
+
           // Fix flaky WebChannel / slow ISP / iOS Safari hangs + prevent undefined-field errors
           try {
             db.settings({
@@ -480,6 +635,7 @@
               ignoreUndefinedProperties: true
             });
           } catch (settingsErr) {}
+
           if (syncUnsub) syncUnsub();
           syncDocRef = db.collection("timetables").doc(room);
           var responded = false;
@@ -488,29 +644,50 @@
               setSyncUI("Slow/Timeout", "badge-err", "No server response in 20s. Check: (1) Firestore Database is created, (2) Rules allow read/write, (3) disable ad-blocker/VPN for firestore.googleapis.com.");
             }
           }, 20000);
+
           syncUnsub = syncDocRef.onSnapshot({ includeMetadataChanges: true }, function (snap) {
             if (snap.metadata && snap.metadata.hasPendingWrites) return;
+
+            // Handle cached snapshot gracefully: display immediately without locking out the UI
             if (snap.metadata && snap.metadata.fromCache) {
-              setSyncUI("Connecting…", "badge-warn", "Reading local cache — waiting for Firestore server…");
+              if (snap.exists) {
+                var cached = snap.data();
+                var cRev = cached && typeof cached.rev === "number" ? cached.rev : 0;
+                if (cRev > (state.rev || 0)) {
+                  applyingRemote = true;
+                  state = mergeStates(state, cached);
+                  saveState(true);
+                  renderAll();
+                  applyingRemote = false;
+                  setSyncUI("Cached ✓", "badge-ok", "Showing cached rev #" + cRev + " (waiting for server…)");
+                } else {
+                  setSyncUI("Cached", "badge-warn", "Reading local cache — connecting to server…");
+                }
+              }
               return;
             }
+
             responded = true;
             clearTimeout(connTimer);
+
             if (!snap.exists) {
               syncDocRef.set(JSON.parse(JSON.stringify(state)));
               setSyncUI("Synced ✓", "badge-ok", "Created room '" + room + "' on server · rev #" + (state.rev || 0));
               return;
             }
+
             var remote = snap.data();
             var rRev = remote && typeof remote.rev === "number" ? remote.rev : 0;
             var lRev = state.rev || 0;
             var shouldPull = rRev > lRev || (rRev === lRev && (remote.updatedAt || 0) > (state.updatedAt || 0));
+
             if (shouldPull) {
               applyingRemote = true;
-              state = remote;
+              state = mergeStates(state, remote);
               saveState(true);
               renderAll();
               applyingRemote = false;
+              showToast("Cloud sync updated (rev #" + (state.rev || rRev) + ")");
               setSyncUI("Synced ✓", "badge-ok", "Pulled server rev #" + rRev + " (was #" + lRev + ") at " + new Date().toLocaleTimeString());
             } else {
               setSyncUI("Synced ✓", "badge-ok", "Live · local #" + lRev + " / server #" + rRev + " · " + new Date().toLocaleTimeString());
@@ -547,6 +724,7 @@
       saveState(true);
       return syncDocRef.set(JSON.parse(JSON.stringify(state)));
     }).then(function () {
+      showToast("Pushed local state to cloud (rev #" + state.rev + ")");
       setSyncUI("Synced ✓", "badge-ok", "Pushed to server · rev #" + state.rev + " · " + new Date().toLocaleTimeString());
     }).catch(function (err) {
       setSyncUI("Error", "badge-err", "Push failed: " + (err && err.message ? err.message : err));
@@ -558,10 +736,11 @@
     syncDocRef.get({ source: "server" }).then(function (snap) {
       if (!snap.exists) return alert("Room is empty on server — Push from the device with your latest plan first.");
       applyingRemote = true;
-      state = snap.data();
+      state = mergeStates(state, snap.data());
       saveState(true);
       renderAll();
       applyingRemote = false;
+      showToast("Pulled latest state from server (rev #" + (state.rev || 0) + ")");
       setSyncUI("Synced ✓", "badge-ok", "Pulled from server · rev #" + (state.rev || 0) + " · " + new Date().toLocaleTimeString());
     }).catch(function (err) {
       setSyncUI("Error", "badge-err", "Pull failed: " + (err && err.message ? err.message : err));
