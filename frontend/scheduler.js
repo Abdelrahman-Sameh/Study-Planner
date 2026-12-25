@@ -140,6 +140,7 @@ window.PlannerEngine = (function () {
     return {
       startDate: "2026-12-25",
       vacEnd: "2027-01-03",
+      weeklyOffDays: [5, 6], // 5 = Friday, 6 = Saturday
       vacStart: "10:30",
       friStart: "14:00",
       workStart: "22:00",
@@ -147,6 +148,7 @@ window.PlannerEngine = (function () {
       speed: 1.25,
       vacBudget: 210,
       workBudget: 95,
+      scheduleMode: "parallel", // "parallel" mixes tracks (e.g. Rust/DP + CCNA); "sequential" runs in order
       alertMin: 10,
       prayers: [
         { name: "Fajr", time: "05:18" },
@@ -156,6 +158,12 @@ window.PlannerEngine = (function () {
         { name: "Isha", time: "18:32" }
       ]
     };
+  }
+
+  function isOffDay(iso, rules) {
+    if (rules.vacEnd && iso <= rules.vacEnd) return true;
+    var offDays = Array.isArray(rules.weeklyOffDays) ? rules.weeklyOffDays : [5, 6];
+    return offDays.indexOf(isoWeekday(iso)) !== -1;
   }
 
   function generateSchedule(rules, queue, oldSchedule) {
@@ -170,32 +178,60 @@ window.PlannerEngine = (function () {
     }
     var speed = Math.max(0.5, parseFloat(rules.speed) || 1.25);
     var blocks = prayerBlocks(rules);
-    var remaining = queue.map(function (q) {
+    var mode = rules.scheduleMode || "parallel";
+    var allItems = queue.map(function (q) {
       return {
-        id: q.id, track: q.track, title: q.title, note: q.note || "",
+        id: q.id, track: q.track || "General", title: q.title, note: q.note || "",
         mins: Math.max(10, Math.round((parseFloat(q.min1x) || 30) / speed)),
         part: 1, split: false
       };
     });
+
+    // Helper: pick next item based on mode (parallel mixes coding tracks + networking track!)
+    var trackOrder = [];
+    allItems.forEach(function (it) {
+      if (trackOrder.indexOf(it.track) === -1) trackOrder.push(it.track);
+    });
+
+    function hasRemaining() { return allItems.length > 0; }
+    function pickItem(preferOtherThan) {
+      if (!allItems.length) return null;
+      if (mode !== "parallel" || !preferOtherThan) return allItems[0];
+      // Prefer a different track from the one we just scheduled (e.g. mix Rust/DP + CCNA)
+      for (var i = 0; i < allItems.length; i++) {
+        if (allItems[i].track !== preferOtherThan) return allItems[i];
+      }
+      return allItems[0];
+    }
+    function removeItem(item) {
+      var idx = allItems.indexOf(item);
+      if (idx !== -1) allItems.splice(idx, 1);
+    }
+
     var days = [];
     var curDate = rules.startDate || "2026-12-25";
     var guard = 0;
-    while (remaining.length > 0 && guard < 180) {
+    while (hasRemaining() && guard < 220) {
       guard++;
-      var isVac = curDate <= (rules.vacEnd || "");
+      var isVac = isOffDay(curDate, rules);
       var isFri = isoWeekday(curDate) === 5;
       var startMin = isVac ? toMin(isFri ? rules.friStart : rules.vacStart) : toMin(rules.workStart);
       var budget = Math.max(20, parseInt(isVac ? rules.vacBudget : rules.workBudget, 10) || 95);
       var endOfDay = Math.min(startMin + 420, 1440 + 180);
       var cursor = startMin, used = 0, slots = [], slotIdx = 0;
-      while (remaining.length > 0 && used < budget) {
+      var lastTrack = null;
+
+      while (hasRemaining() && used < budget) {
         var win = findNextFreeWindow(cursor, blocks, endOfDay);
         if (!win) break;
         var winLen = win.end - win.start;
         if (winLen < 15) { cursor = win.end; continue; }
-        var item = remaining[0];
+
+        // On parallel off-days, alternate tracks (e.g. Rust/DP first, then CCNA)
+        var item = (mode === "parallel" && isVac && slots.length > 0) ? pickItem(lastTrack) : pickItem(null);
+        if (!item) break;
         var allowed = Math.min(winLen, budget - used);
-        if (item.mins <= allowed || (used === 0 && winLen >= 20 && allowed >= 20)) {
+        if (item.mins <= allowed || (used === 0 && winLen >= 20 && allowed >= 20) || (mode === "parallel" && winLen >= 30 && allowed >= 30)) {
           var take = Math.min(item.mins, allowed);
           var isFull = take >= item.mins && !item.split;
           var label = isFull ? item.title : item.title + " (Pt " + item.part + ")";
@@ -210,9 +246,10 @@ window.PlannerEngine = (function () {
             done: !!doneByTitle[label] || (isFull && !!doneByTitle[item.title]),
             comment: commentByTitle[label] || ""
           });
+          lastTrack = item.track;
           cursor = win.start + take + 10;
           used += take;
-          if (take >= item.mins) remaining.shift();
+          if (take >= item.mins) removeItem(item);
           else { item.mins -= take; item.part += 1; item.split = true; }
         } else {
           cursor = win.end;
@@ -231,6 +268,7 @@ window.PlannerEngine = (function () {
     fmtTime: fmtTime,
     addDays: addDays,
     isoWeekday: isoWeekday,
+    isOffDay: isOffDay,
     prayerBlocks: prayerBlocks,
     reflowDay: reflowDay,
     buildDefaultQueue: buildDefaultQueue,

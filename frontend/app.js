@@ -265,7 +265,33 @@
     document.getElementById("ruleSpeed").value = r.speed;
     document.getElementById("ruleVacBudget").value = r.vacBudget;
     document.getElementById("ruleWorkBudget").value = r.workBudget;
+    document.getElementById("ruleMode").value = r.scheduleMode || "parallel";
     document.getElementById("calAlertMin").value = r.alertMin != null ? r.alertMin : 10;
+
+    var offBox = document.getElementById("weeklyOffPicker");
+    if (offBox) {
+      offBox.innerHTML = "";
+      var dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      if (!Array.isArray(r.weeklyOffDays)) r.weeklyOffDays = [5, 6];
+      dayNames.forEach(function (nm, idx) {
+        var lbl = document.createElement("label");
+        lbl.style.cssText = "display:inline-flex; align-items:center; gap:4px; font-size:0.78rem; background:var(--surface-2); border:1px solid var(--border); padding:3px 7px; border-radius:6px; cursor:pointer;";
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.style.width = "14px";
+        cb.style.height = "14px";
+        cb.checked = r.weeklyOffDays.indexOf(idx) !== -1;
+        cb.addEventListener("change", function () {
+          var pos = r.weeklyOffDays.indexOf(idx);
+          if (cb.checked && pos === -1) r.weeklyOffDays.push(idx);
+          if (!cb.checked && pos !== -1) r.weeklyOffDays.splice(pos, 1);
+          saveState();
+        });
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(nm));
+        offBox.appendChild(lbl);
+      });
+    }
 
     var pe = document.getElementById("prayerEditor");
     pe.innerHTML = "";
@@ -324,7 +350,7 @@
     for (var i = idx; i < state.schedule.length; i++) {
       state.schedule[i].date = E.addDays(state.schedule[i].date, delta);
       state.schedule[i].isFri = E.isoWeekday(state.schedule[i].date) === 5;
-      state.schedule[i].isVac = state.schedule[i].date <= (state.rules.vacEnd || "");
+      state.schedule[i].isVac = E.isOffDay(state.schedule[i].date, state.rules);
     }
     saveState(); renderAll();
   };
@@ -353,9 +379,16 @@
     r.speed = parseFloat(document.getElementById("ruleSpeed").value) || 1.25;
     r.vacBudget = parseInt(document.getElementById("ruleVacBudget").value, 10) || 210;
     r.workBudget = parseInt(document.getElementById("ruleWorkBudget").value, 10) || 95;
+    r.scheduleMode = document.getElementById("ruleMode").value || "parallel";
     state.schedule = E.generateSchedule(r, state.queue, state.schedule);
     saveState(); renderAll();
     window.switchTab("schedule");
+  };
+  window.newEmptyPlan = function () {
+    if (!confirm("Start a brand-new empty generic plan? (Your current prayer & off-day rules are kept.)")) return;
+    state.queue = [{ id: "q-1", track: "Track 1", title: "First Item", min1x: 45, note: "" }];
+    state.schedule = E.generateSchedule(state.rules, state.queue, null);
+    saveState(); renderAll();
   };
   window.resetDefaults = function () {
     if (!confirm("Reset rules, queue, and schedule back to the default Rust + DP + CCNA plan?")) return;

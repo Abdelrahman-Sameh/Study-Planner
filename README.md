@@ -1,37 +1,39 @@
 # Study Planner (Frontend + Backend)
 
-A generic, mobile-friendly **Study Planner** with prayer-aware auto-scheduling, automatic day timeline reflow, **`.ics` calendar export**, and optional **Windows ↔ iPhone live sync**.
+A generic, mobile-friendly **Planner App** with prayer-aware auto-scheduling, **parallel track mixing**, **Friday/Saturday weekly off-days**, automatic day timeline reflow, **`.ics` calendar export**, and **Windows ↔ iPhone live sync**.
 
 ## Project Structure
 
 ```text
 Study-Planner/
-├── index.html              # Entry HTML (GitHub Pages root)
+├── index.html              # App entry point (served directly by GitHub Pages)
 ├── frontend/
 │   ├── styles.css          # Theme, layout & mobile bottom navigation
-│   ├── scheduler.js        # Generic auto-scheduler, prayer buffers & day auto-reflow
-│   └── app.js              # UI state, tabs, .ics export & Firebase live sync
+│   ├── scheduler.js        # Generic scheduling engine (prayers, weekly off-days, parallel mix, reflow)
+│   └── app.js              # UI state, tabs, .ics export & monotonic rev # Firebase sync
 └── backend/
-    ├── main.py             # Optional FastAPI REST API (generic state & reflow endpoints)
+    ├── main.py             # Optional FastAPI REST API (state sync & reflow endpoints)
     └── requirements.txt    # Python dependencies
 ```
 
-## Key Features
-- **Auto-reflow on time change:** Changing any sprint's start time automatically shifts its end time and **every remaining sprint that day** (preserving durations, adding a `10m` break, and skipping any prayer + `45m` buffer).
-- **Prayer-aware scheduling:** Blocks all 5 daily prayers + `45m` buffer (Cairo defaults, editable anytime).
-- **Vacation / Workday rules:** Vacation `10:30` (Fridays `14:00`), after work `22:00`.
-- **Single source of truth:** Today, Schedule, Stats, Progress Bar, and `.ics` export all render from the same live schedule.
-- **Monotonic `rev #` sync:** Fixes Windows/iPhone clock drift issues in Firebase Firestore.
+## How to Use
 
-## Run Backend Locally (Optional)
+### Option 1 — Web App Only (Recommended, Free on GitHub Pages)
+1. Enable **Settings → Pages → Branch: `master` / `(root)`** on GitHub.
+2. Open your live HTTPS URL on **Windows** and **iPhone** (Safari → **Share → Add to Home Screen**).
+3. **Today tab:** Check off sprints, add comments, or change any **start time** to auto-reflow the rest of the day around prayer buffers.
+4. **Planner & Prayers tab:**
+   - **Weekly Off Days:** Defaults to **`Fri` & `Sat`** all year round (`Fri` starts `14:00`, `Sat` & vacation days start `10:30`, workdays start `22:00`).
+   - **Scheduling Mode:** **`Parallel Mix`** alternates tracks on off-days (e.g., `Rust` / `DP` + `CCNA`); switch to **`Sequential`** anytime.
+   - **Generic Queue:** Add/edit/remove items for *any* future course or project, or click **Start New Empty Plan**.
+   - Click **Rebuild Schedule** whenever you change rules.
+5. **Sync & Data tab:** Paste your Firebase JSON + same **Room ID** on both devices (uses monotonic `rev #` so Windows/iPhone clock drift never drops updates). Export **`.ics`** anytime for iPhone notifications.
+
+### Option 2 — With Optional Python Backend (Local or Self-Hosted)
 ```bash
 cd backend
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
-
-Endpoints: `GET /api/health`, `GET /api/state`, `PUT /api/state`, `POST /api/reflow-day`.
-
-## Deploy Frontend (Free on GitHub Pages)
-Push to `main` on `https://github.com/Abdelrahman-Sameh/Study-Planner`, then enable **Settings → Pages → Deploy from a branch (`main` / root)**.
-No build step required!
+API endpoints: `GET /api/health`, `GET /api/state`, `PUT /api/state`, `POST /api/reflow-day`.
+*(You don't need the backend running for GitHub Pages + Firebase sync to work.)*
