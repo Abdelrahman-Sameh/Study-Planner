@@ -101,7 +101,7 @@
 
     var tSpan = document.createElement("span");
     tSpan.className = "slot-time";
-    tSpan.textContent = slot.start + "–" + slot.end + " (" + slot.dur + "m)";
+    tSpan.textContent = slot.start + "–" + slot.end + " (" + E.fmtDuration(slot.dur) + ")";
 
     var badge = document.createElement("span");
     badge.className = "badge " + trackBadge(slot.track);
@@ -315,12 +315,20 @@
       row.className = "track-row";
       var tIn = document.createElement("input"); tIn.type = "text"; tIn.value = item.title;
       var trIn = document.createElement("input"); trIn.type = "text"; trIn.value = item.track;
-      var mIn = document.createElement("input"); mIn.type = "number"; mIn.min = "5"; mIn.value = item.min1x; mIn.title = "Minutes @ 1.0x";
+      var mIn = document.createElement("input");
+      mIn.type = "text";
+      mIn.value = E.fmtDuration(item.min1x);
+      mIn.placeholder = "e.g. 1h 30m, 1:30, 90m";
+      mIn.title = "Accepts minutes (90), hours (1.5h, 1h 30m), or HH:MM (1:30)";
       var nIn = document.createElement("input"); nIn.type = "text"; nIn.value = item.note || ""; nIn.placeholder = "Note";
       var dB = document.createElement("button"); dB.className = "btn btn-sm btn-danger"; dB.textContent = "×";
       tIn.addEventListener("change", function () { item.title = tIn.value; saveState(); });
       trIn.addEventListener("change", function () { item.track = trIn.value; saveState(); });
-      mIn.addEventListener("change", function () { item.min1x = parseInt(mIn.value, 10) || 30; saveState(); });
+      mIn.addEventListener("change", function () {
+        item.min1x = E.parseDuration(mIn.value);
+        mIn.value = E.fmtDuration(item.min1x);
+        saveState();
+      });
       nIn.addEventListener("change", function () { item.note = nIn.value; saveState(); });
       dB.addEventListener("click", function () { state.queue.splice(idx, 1); saveState(); renderRules(); });
       row.appendChild(tIn); row.appendChild(trIn); row.appendChild(mIn); row.appendChild(nIn); row.appendChild(dB);
@@ -377,8 +385,8 @@
     r.workStart = document.getElementById("ruleWorkStart").value || r.workStart;
     r.prayerBuffer = parseInt(document.getElementById("rulePrayerBuf").value, 10) || 45;
     r.speed = parseFloat(document.getElementById("ruleSpeed").value) || 1.25;
-    r.vacBudget = parseInt(document.getElementById("ruleVacBudget").value, 10) || 210;
-    r.workBudget = parseInt(document.getElementById("ruleWorkBudget").value, 10) || 95;
+    r.vacBudget = E.parseDuration(document.getElementById("ruleVacBudget").value || 210);
+    r.workBudget = E.parseDuration(document.getElementById("ruleWorkBudget").value || 95);
     r.scheduleMode = document.getElementById("ruleMode").value || "parallel";
     state.schedule = E.generateSchedule(r, state.queue, state.schedule);
     saveState(); renderAll();

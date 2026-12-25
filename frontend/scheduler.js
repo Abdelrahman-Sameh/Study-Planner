@@ -24,6 +24,42 @@ window.PlannerEngine = (function () {
     return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
   }
 
+  /**
+   * Parses flexible duration syntax:
+   *   "45", "45m" -> 45
+   *   "2h", "1.5h" -> 120, 90
+   *   "1h 30m", "2h14m" -> 90, 134
+   *   "1:30", "2:14:19" -> 90, 134
+   */
+  function parseDuration(input) {
+    if (typeof input === "number" && isFinite(input)) return Math.max(5, Math.round(input));
+    var s = String(input || "").trim().toLowerCase();
+    if (!s) return 30;
+    // HH:MM:SS or HH:MM
+    if (s.indexOf(":") !== -1) {
+      var parts = s.split(":").map(function (x) { return parseFloat(x) || 0; });
+      if (parts.length === 3) return Math.max(5, Math.round(parts[0] * 60 + parts[1] + parts[2] / 60));
+      if (parts.length === 2) return Math.max(5, Math.round(parts[0] * 60 + parts[1]));
+    }
+    // "1h 30m", "1.5h", "45m"
+    var hMatch = s.match(/(\d+(?:\.\d+)?)\s*h/);
+    var mMatch = s.match(/(\d+(?:\.\d+)?)\s*m/);
+    if (hMatch || mMatch) {
+      var total = (hMatch ? parseFloat(hMatch[1]) * 60 : 0) + (mMatch ? parseFloat(mMatch[1]) : 0);
+      return Math.max(5, Math.round(total));
+    }
+    var n = parseFloat(s);
+    return isFinite(n) ? Math.max(5, Math.round(n)) : 30;
+  }
+
+  function fmtDuration(mins) {
+    var m = Math.max(0, Math.round(mins || 0));
+    var h = Math.floor(m / 60), r = m % 60;
+    if (h && r) return h + "h " + r + "m";
+    if (h) return h + "h";
+    return r + "m";
+  }
+
   function fmtTime(totalMin) {
     var m = ((totalMin % 1440) + 1440) % 1440;
     var h = Math.floor(m / 60), mi = m % 60;
@@ -113,6 +149,7 @@ window.PlannerEngine = (function () {
 
   function buildDefaultQueue() {
     var items = [
+      // Domain 1: Software Engineering (Rust first, then Design Patterns — no messy overlap)
       { id: "r1", track: "Rust", title: "Rust R1 — Crash Course", min1x: 134, note: "Install rustup" },
       { id: "r2", track: "Rust", title: "Rust R2 — Basics", min1x: 118, note: "02Basics/01_introduction.pptx" },
       { id: "r3", track: "Rust", title: "Rust R3 — Ownership & Structs", min1x: 105, note: "02 Common Programming Concepts.pdf" },
@@ -121,8 +158,16 @@ window.PlannerEngine = (function () {
       { id: "dp2", track: "DP", title: "DP2 — Creational Patterns", min1x: 169, note: "creational.mp4" },
       { id: "dp3", track: "DP", title: "DP3 — Structural Patterns", min1x: 105, note: "02_Structural.pdf" },
       { id: "dp4", track: "DP", title: "DP4 — Behavioural Patterns Pt 1", min1x: 126, note: "Part 1" },
-      { id: "dp5", track: "DP", title: "DP5 — Behavioural Patterns Pt 2", min1x: 143, note: "03_Behavioral.pptx" }
+      { id: "dp5", track: "DP", title: "DP5 — Behavioural Patterns Pt 2", min1x: 143, note: "03_Behavioral.pptx" },
+      // Domain 2: Embedded / RTOS (QNX starting from Module 5 — editable durations)
+      { id: "qnx5", track: "QNX", title: "QNX 5 — Interprocess Communication (IPC)", min1x: 90, note: "Update duration if needed (e.g. 1h 30m)" },
+      { id: "qnx6", track: "QNX", title: "QNX 6 — Resource Managers", min1x: 90, note: "Editable placeholder" },
+      { id: "qnx7", track: "QNX", title: "QNX 7 — Interrupt Handling", min1x: 75, note: "Editable placeholder" },
+      { id: "qnx8", track: "QNX", title: "QNX 8 — Timing & Clocks", min1x: 60, note: "Editable placeholder" },
+      { id: "qnx9", track: "QNX", title: "QNX 9 — Signals & Synchronization", min1x: 75, note: "Editable placeholder" },
+      { id: "qnx10", track: "QNX", title: "QNX 10 — Shared Memory & Debugging", min1x: 75, note: "Editable placeholder" }
     ];
+    // Domain 3: Networking (CCNA runs cleanly in parallel with Software/QNX)
     for (var i = 1; i <= 63; i++) {
       items.push({
         id: "ccna" + i,
@@ -166,6 +211,14 @@ window.PlannerEngine = (function () {
     return offDays.indexOf(isoWeekday(iso)) !== -1;
   }
 
+  function trackDomain(track) {
+    var t = (track || "").toLowerCase();
+    // Keep Rust -> DP -> QNX sequential inside the "systems" lane, paired cleanly with "network" (CCNA)!
+    if (t.indexOf("ccna") !== -1 || t.indexOf("net") !== -1) return "network";
+    if (t.indexOf("rust") !== -1 || t.indexOf("dp") !== -1 || t.indexOf("pattern") !== -1 || t.indexOf("qnx") !== -1) return "systems";
+    return t || "general";
+  }
+
   function generateSchedule(rules, queue, oldSchedule) {
     var doneByTitle = {}, commentByTitle = {};
     if (Array.isArray(oldSchedule)) {
@@ -179,80 +232,102 @@ window.PlannerEngine = (function () {
     var speed = Math.max(0.5, parseFloat(rules.speed) || 1.25);
     var blocks = prayerBlocks(rules);
     var mode = rules.scheduleMode || "parallel";
-    var allItems = queue.map(function (q) {
-      return {
-        id: q.id, track: q.track || "General", title: q.title, note: q.note || "",
-        mins: Math.max(10, Math.round((parseFloat(q.min1x) || 30) / speed)),
+    var MIN_CHUNK = 25; // Avoid messy 4-minute orphan slivers
+
+    var lanes = {};
+    var laneOrder = [];
+    queue.forEach(function (q) {
+      var dom = mode === "parallel" ? trackDomain(q.track) : "all";
+      if (!lanes[dom]) { lanes[dom] = []; laneOrder.push(dom); }
+      lanes[dom].push({
+        id: q.id, track: q.track || "General", domain: dom, title: q.title, note: q.note || "",
+        mins: Math.max(10, Math.round(parseDuration(q.min1x) / speed)),
         part: 1, split: false
-      };
+      });
     });
 
-    // Helper: pick next item based on mode (parallel mixes coding tracks + networking track!)
-    var trackOrder = [];
-    allItems.forEach(function (it) {
-      if (trackOrder.indexOf(it.track) === -1) trackOrder.push(it.track);
-    });
-
-    function hasRemaining() { return allItems.length > 0; }
-    function pickItem(preferOtherThan) {
-      if (!allItems.length) return null;
-      if (mode !== "parallel" || !preferOtherThan) return allItems[0];
-      // Prefer a different track from the one we just scheduled (e.g. mix Rust/DP + CCNA)
-      for (var i = 0; i < allItems.length; i++) {
-        if (allItems[i].track !== preferOtherThan) return allItems[i];
-      }
-      return allItems[0];
+    function totalRemaining() {
+      var n = 0;
+      laneOrder.forEach(function (l) { n += lanes[l].length; });
+      return n;
     }
-    function removeItem(item) {
-      var idx = allItems.indexOf(item);
-      if (idx !== -1) allItems.splice(idx, 1);
+    function nextLaneItem(dom) {
+      if (lanes[dom] && lanes[dom].length > 0) return lanes[dom][0];
+      for (var i = 0; i < laneOrder.length; i++) {
+        if (lanes[laneOrder[i]].length > 0) return lanes[laneOrder[i]][0];
+      }
+      return null;
     }
 
     var days = [];
     var curDate = rules.startDate || "2026-12-25";
     var guard = 0;
-    while (hasRemaining() && guard < 220) {
+    while (totalRemaining() > 0 && guard < 220) {
       guard++;
       var isVac = isOffDay(curDate, rules);
       var isFri = isoWeekday(curDate) === 5;
       var startMin = isVac ? toMin(isFri ? rules.friStart : rules.vacStart) : toMin(rules.workStart);
-      var budget = Math.max(20, parseInt(isVac ? rules.vacBudget : rules.workBudget, 10) || 95);
+      var budget = Math.max(25, parseInt(isVac ? rules.vacBudget : rules.workBudget, 10) || 95);
       var endOfDay = Math.min(startMin + 420, 1440 + 180);
       var cursor = startMin, used = 0, slots = [], slotIdx = 0;
-      var lastTrack = null;
 
-      while (hasRemaining() && used < budget) {
+      // On parallel off-days: first half focuses on Systems/Coding (Rust->DP->QNX), second half on Networking (CCNA)
+      // On workdays: clean single-lane focus (alternate lane day-by-day so nothing feels tangled)
+      var primaryLane = laneOrder[0];
+      var secondaryLane = laneOrder.length > 1 ? laneOrder[1] : laneOrder[0];
+      var dayLane = (days.length % 2 === 0) ? primaryLane : secondaryLane;
+
+      while (totalRemaining() > 0 && used < budget) {
         var win = findNextFreeWindow(cursor, blocks, endOfDay);
         if (!win) break;
         var winLen = win.end - win.start;
-        if (winLen < 15) { cursor = win.end; continue; }
+        if (winLen < MIN_CHUNK) { cursor = win.end; continue; }
 
-        // On parallel off-days, alternate tracks (e.g. Rust/DP first, then CCNA)
-        var item = (mode === "parallel" && isVac && slots.length > 0) ? pickItem(lastTrack) : pickItem(null);
+        var chosenLane = dayLane;
+        if (mode === "parallel" && isVac) {
+          chosenLane = (used < budget * 0.58) ? primaryLane : secondaryLane;
+        }
+        var item = nextLaneItem(chosenLane);
         if (!item) break;
         var allowed = Math.min(winLen, budget - used);
-        if (item.mins <= allowed || (used === 0 && winLen >= 20 && allowed >= 20) || (mode === "parallel" && winLen >= 30 && allowed >= 30)) {
-          var take = Math.min(item.mins, allowed);
-          var isFull = take >= item.mins && !item.split;
-          var label = isFull ? item.title : item.title + " (Pt " + item.part + ")";
-          slots.push({
-            id: curDate + "-" + (slotIdx++),
-            start: fmtTime(win.start),
-            end: fmtTime(win.start + take),
-            dur: take,
-            track: item.track,
-            title: label,
-            note: item.note,
-            done: !!doneByTitle[label] || (isFull && !!doneByTitle[item.title]),
-            comment: commentByTitle[label] || ""
-          });
-          lastTrack = item.track;
-          cursor = win.start + take + 10;
-          used += take;
-          if (take >= item.mins) removeItem(item);
-          else { item.mins -= take; item.part += 1; item.split = true; }
-        } else {
+        if (allowed < MIN_CHUNK) {
+          if (used > 0) break;
+          allowed = Math.min(winLen, item.mins);
+        }
+
+        // Don't leave a tiny <25m sliver behind — finish the item now if close
+        var take = Math.min(item.mins, allowed);
+        if (item.mins - take > 0 && item.mins - take < MIN_CHUNK) {
+          if (item.mins <= winLen && item.mins <= (budget - used + 20)) {
+            take = item.mins;
+          }
+        }
+        if (take < MIN_CHUNK && item.mins >= MIN_CHUNK) {
           cursor = win.end;
+          continue;
+        }
+
+        var isFull = take >= item.mins && !item.split;
+        var label = isFull ? item.title : item.title + " (Pt " + item.part + ")";
+        slots.push({
+          id: curDate + "-" + (slotIdx++),
+          start: fmtTime(win.start),
+          end: fmtTime(win.start + take),
+          dur: take,
+          track: item.track,
+          title: label,
+          note: item.note,
+          done: !!doneByTitle[label] || (isFull && !!doneByTitle[item.title]),
+          comment: commentByTitle[label] || ""
+        });
+        cursor = win.start + take + 10;
+        used += take;
+        if (take >= item.mins) {
+          lanes[item.domain].shift();
+        } else {
+          item.mins -= take;
+          item.part += 1;
+          item.split = true;
         }
       }
       if (slots.length > 0) {
@@ -266,6 +341,8 @@ window.PlannerEngine = (function () {
   return {
     toMin: toMin,
     fmtTime: fmtTime,
+    parseDuration: parseDuration,
+    fmtDuration: fmtDuration,
     addDays: addDays,
     isoWeekday: isoWeekday,
     isOffDay: isOffDay,
