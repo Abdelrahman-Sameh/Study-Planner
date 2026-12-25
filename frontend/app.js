@@ -475,8 +475,16 @@
           var db = firebase.firestore();
           if (syncUnsub) syncUnsub();
           syncDocRef = db.collection("timetables").doc(room);
+          var responded = false;
+          var connTimer = setTimeout(function () {
+            if (!responded) {
+              setSyncUI("Timeout", "badge-err", "Stuck connecting (>8s). Check: (1) Firestore Database is created (not just project), (2) Rules allow read/write, (3) disable ad-blocker/VPN for firestore.googleapis.com, (4) use GitHub Pages HTTPS URL.");
+            }
+          }, 8000);
           syncUnsub = syncDocRef.onSnapshot(function (snap) {
             if (snap.metadata && snap.metadata.hasPendingWrites) return;
+            responded = true;
+            clearTimeout(connTimer);
             if (!snap.exists) {
               syncDocRef.set(JSON.parse(JSON.stringify(state)));
               setSyncUI("Synced ✓", "badge-ok", "Created room '" + room + "' at rev #" + state.rev);
@@ -495,6 +503,8 @@
               setSyncUI("Synced ✓", "badge-ok", "Up to date · rev #" + state.rev + " · " + new Date().toLocaleTimeString());
             }
           }, function (err) {
+            responded = true;
+            clearTimeout(connTimer);
             setSyncUI("Error", "badge-err", "Firestore error: " + (err && err.message ? err.message : err));
           });
         } catch (err) {
