@@ -473,34 +473,47 @@
         try {
           if (!firebase.apps.length) firebase.initializeApp(cfg);
           var db = firebase.firestore();
+          // Fix flaky WebChannel / slow ISP / iOS Safari hangs + prevent undefined-field errors
+          try {
+            db.settings({
+              experimentalAutoDetectLongPolling: true,
+              ignoreUndefinedProperties: true
+            });
+          } catch (settingsErr) {}
           if (syncUnsub) syncUnsub();
           syncDocRef = db.collection("timetables").doc(room);
           var responded = false;
           var connTimer = setTimeout(function () {
             if (!responded) {
-              setSyncUI("Timeout", "badge-err", "Stuck connecting (>8s). Check: (1) Firestore Database is created (not just project), (2) Rules allow read/write, (3) disable ad-blocker/VPN for firestore.googleapis.com, (4) use GitHub Pages HTTPS URL.");
+              setSyncUI("Slow/Timeout", "badge-err", "No server response in 20s. Check: (1) Firestore Database is created, (2) Rules allow read/write, (3) disable ad-blocker/VPN for firestore.googleapis.com.");
             }
-          }, 8000);
-          syncUnsub = syncDocRef.onSnapshot(function (snap) {
+          }, 20000);
+          syncUnsub = syncDocRef.onSnapshot({ includeMetadataChanges: true }, function (snap) {
             if (snap.metadata && snap.metadata.hasPendingWrites) return;
+            if (snap.metadata && snap.metadata.fromCache) {
+              setSyncUI("Connecting…", "badge-warn", "Reading local cache — waiting for Firestore server…");
+              return;
+            }
             responded = true;
             clearTimeout(connTimer);
             if (!snap.exists) {
               syncDocRef.set(JSON.parse(JSON.stringify(state)));
-              setSyncUI("Synced ✓", "badge-ok", "Created room '" + room + "' at rev #" + state.rev);
+              setSyncUI("Synced ✓", "badge-ok", "Created room '" + room + "' on server · rev #" + (state.rev || 0));
               return;
             }
             var remote = snap.data();
             var rRev = remote && typeof remote.rev === "number" ? remote.rev : 0;
-            if (rRev > (state.rev || 0)) {
+            var lRev = state.rev || 0;
+            var shouldPull = rRev > lRev || (rRev === lRev && (remote.updatedAt || 0) > (state.updatedAt || 0));
+            if (shouldPull) {
               applyingRemote = true;
               state = remote;
               saveState(true);
               renderAll();
               applyingRemote = false;
-              setSyncUI("Synced ✓", "badge-ok", "Pulled rev #" + rRev + " at " + new Date().toLocaleTimeString());
+              setSyncUI("Synced ✓", "badge-ok", "Pulled server rev #" + rRev + " (was #" + lRev + ") at " + new Date().toLocaleTimeString());
             } else {
-              setSyncUI("Synced ✓", "badge-ok", "Up to date · rev #" + state.rev + " · " + new Date().toLocaleTimeString());
+              setSyncUI("Synced ✓", "badge-ok", "Live · local #" + lRev + " / server #" + rRev + " · " + new Date().toLocaleTimeString());
             }
           }, function (err) {
             responded = true;
@@ -526,18 +539,33 @@
   };
   window.forcePush = function () {
     if (!syncDocRef) return alert("Connect to Firebase first.");
-    state.rev = (state.rev || 0) + 1; state.updatedAt = Date.now(); saveState(true);
-    syncDocRef.set(JSON.parse(JSON.stringify(state))).then(function () {
-      setSyncUI("Synced ✓", "badge-ok", "Forced push rev #" + state.rev + " at " + new Date().toLocaleTimeString());
-    }).catch(function (err) { setSyncUI("Error", "badge-err", "Push failed: " + err.message); });
+    setSyncUI("Pushing…", "badge-warn", "Reading server rev and pushing…");
+    syncDocRef.get({ source: "server" }).then(function (snap) {
+      var serverRev = (snap.exists && typeof snap.data().rev === "number") ? snap.data().rev : 0;
+      state.rev = Math.max(state.rev || 0, serverRev) + 1;
+      state.updatedAt = Date.now();
+      saveState(true);
+      return syncDocRef.set(JSON.parse(JSON.stringify(state)));
+    }).then(function () {
+      setSyncUI("Synced ✓", "badge-ok", "Pushed to server · rev #" + state.rev + " · " + new Date().toLocaleTimeString());
+    }).catch(function (err) {
+      setSyncUI("Error", "badge-err", "Push failed: " + (err && err.message ? err.message : err));
+    });
   };
   window.forcePull = function () {
     if (!syncDocRef) return alert("Connect to Firebase first.");
-    syncDocRef.get().then(function (snap) {
-      if (!snap.exists) return alert("Room is empty on server.");
-      applyingRemote = true; state = snap.data(); saveState(true); renderAll(); applyingRemote = false;
-      setSyncUI("Synced ✓", "badge-ok", "Forced pull rev #" + state.rev + " at " + new Date().toLocaleTimeString());
-    }).catch(function (err) { setSyncUI("Error", "badge-err", "Pull failed: " + err.message); });
+    setSyncUI("Pulling…", "badge-warn", "Fetching latest from Firestore server…");
+    syncDocRef.get({ source: "server" }).then(function (snap) {
+      if (!snap.exists) return alert("Room is empty on server — Push from the device with your latest plan first.");
+      applyingRemote = true;
+      state = snap.data();
+      saveState(true);
+      renderAll();
+      applyingRemote = false;
+      setSyncUI("Synced ✓", "badge-ok", "Pulled from server · rev #" + (state.rev || 0) + " · " + new Date().toLocaleTimeString());
+    }).catch(function (err) {
+      setSyncUI("Error", "badge-err", "Pull failed: " + (err && err.message ? err.message : err));
+    });
   };
   window.disconnectSync = function () {
     if (syncUnsub) { syncUnsub(); syncUnsub = null; }
