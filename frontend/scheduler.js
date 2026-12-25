@@ -159,13 +159,11 @@ window.PlannerEngine = (function () {
       { id: "dp3", track: "DP", title: "DP3 — Structural Patterns", min1x: 105, note: "02_Structural.pdf" },
       { id: "dp4", track: "DP", title: "DP4 — Behavioural Patterns Pt 1", min1x: 126, note: "Part 1" },
       { id: "dp5", track: "DP", title: "DP5 — Behavioural Patterns Pt 2", min1x: 143, note: "03_Behavioral.pptx" },
-      // Domain 2: Embedded / RTOS (QNX starting from Module 5 — editable durations)
-      { id: "qnx5", track: "QNX", title: "QNX 5 — Interprocess Communication (IPC)", min1x: 90, note: "Update duration if needed (e.g. 1h 30m)" },
-      { id: "qnx6", track: "QNX", title: "QNX 6 — Resource Managers", min1x: 90, note: "Editable placeholder" },
-      { id: "qnx7", track: "QNX", title: "QNX 7 — Interrupt Handling", min1x: 75, note: "Editable placeholder" },
-      { id: "qnx8", track: "QNX", title: "QNX 8 — Timing & Clocks", min1x: 60, note: "Editable placeholder" },
-      { id: "qnx9", track: "QNX", title: "QNX 9 — Signals & Synchronization", min1x: 75, note: "Editable placeholder" },
-      { id: "qnx10", track: "QNX", title: "QNX 10 — Shared Memory & Debugging", min1x: 75, note: "Editable placeholder" }
+      // Domain 2: Embedded / RTOS (Official BlackBerry QNX curriculum: 12.5 hrs total)
+      { id: "qnx5", track: "QNX", title: "QNX 5 — Interprocess Communication (IPC)", min1x: 420, note: "Official QNX module (7h)" },
+      { id: "qnx6", track: "QNX", title: "QNX 6 — POSIX IPC in QNX", min1x: 120, note: "Official QNX module (2h)" },
+      { id: "qnx7", track: "QNX", title: "QNX 7 — Comparing QNX IPC Methods", min1x: 30, note: "Official QNX module (30m)" },
+      { id: "qnx8", track: "QNX", title: "QNX 8 — Introduction to Resource Managers", min1x: 180, note: "Official QNX module (3h)" }
     ];
     // Domain 3: Networking (CCNA runs cleanly in parallel with Software/QNX)
     for (var i = 1; i <= 63; i++) {
