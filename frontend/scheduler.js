@@ -92,11 +92,10 @@ window.PlannerEngine = (function () {
     return out.sort(function (a, b) { return a.start - b.start; });
   }
 
-  function slotsAround(iso, slotsByDate, gap, skip) {
+  function slotsAround(iso, slotsByDate, gap) {
     var out = [];
     [-1, 0, 1].forEach(function (off) {
       (slotsByDate[addDays(iso, off)] || []).forEach(function (s) {
-        if (skip && skip(s)) return;
         out.push({ start: s.at + off * DAY - gap, end: s.at + s.dur + off * DAY + gap });
       });
     });
@@ -119,12 +118,6 @@ window.PlannerEngine = (function () {
   }
 
   function rank(item) { return item.priority === "high" ? 0 : item.priority === "low" ? 2 : 1; }
-
-  function byDate(schedule) {
-    var map = {};
-    (schedule || []).forEach(function (d) { map[d.date] = (map[d.date] || []).concat(d.slots || []); });
-    return map;
-  }
 
   /**
    * Builds (or rebuilds) the schedule.
@@ -167,13 +160,15 @@ window.PlannerEngine = (function () {
       });
     });
 
+    function workLeft() { return lanes.some(function (l) { return l.items.length; }); }
+
     /** Highest priority first; between equals, the category that has had the least time so far. */
-    function pickLane() {
+    function pickNext(date) {
       var best = null;
       lanes.forEach(function (l) {
-        if (!l.items.length) return;
-        if (!best || l.items[0].rank < best.items[0].rank ||
-            (l.items[0].rank === best.items[0].rank && l.used < best.used)) best = l;
+        var item = l.items.find(function (it) { return !it.q.from || it.q.from <= date; });
+        if (item && (!best || item.rank < best.item.rank ||
+            (item.rank === best.item.rank && l.used < best.lane.used))) best = { lane: l, item: item };
       });
       return best;
     }
@@ -181,7 +176,7 @@ window.PlannerEngine = (function () {
     var date = rules.startDate;
     if (opts.today && opts.today > date) date = opts.today;
 
-    for (var guard = 0; guard < MAX_DAYS && pickLane(); guard++, date = addDays(date, 1)) {
+    for (var guard = 0; guard < MAX_DAYS && workLeft(); guard++, date = addDays(date, 1)) {
       var plan = dayPlan(date, rules);
       if (!plan.on || !(plan.budget > 0)) continue;
       var busy = blocksFor(date, rules).concat(slotsAround(date, slots, gap));
@@ -190,9 +185,9 @@ window.PlannerEngine = (function () {
       var cursor = plan.start;
       if (date === opts.today && opts.nowMin > cursor) cursor = Math.ceil(opts.nowMin / 5) * 5;
 
-      var lane;
-      while ((lane = pickLane())) {
-        var item = lane.items[0];
+      var next;
+      while ((next = pickNext(date))) {
+        var lane = next.lane, item = next.item;
         var need = Math.min(minChunk, item.mins);
         var budgetLeft = plan.budget - used;
         if (budgetLeft < need) break;
@@ -221,7 +216,7 @@ window.PlannerEngine = (function () {
         cursor = win.start + take + gap;
         used += take;
         lane.used += take;
-        if (finishes) lane.items.shift();
+        if (finishes) lane.items.splice(lane.items.indexOf(item), 1);
         else { item.mins -= take; item.left1x -= got; }
       }
     }
@@ -263,26 +258,6 @@ window.PlannerEngine = (function () {
     });
   }
 
-  /**
-   * After a manual edit of `changed`, lays out the unfinished, unpinned slots that follow it,
-   * keeping durations and avoiding busy blocks, pinned slots and finished slots.
-   */
-  function reflowDay(schedule, day, changed, rules) {
-    var gap = Math.max(0, rules.breakMin || 0);
-    sortSlots(day.slots);
-    var later = day.slots.slice(day.slots.indexOf(changed) + 1).filter(function (s) { return !s.done && !s.pinned; });
-    var busy = blocksFor(day.date, rules).concat(
-      slotsAround(day.date, byDate(schedule), gap, function (s) { return later.indexOf(s) !== -1; }));
-    var cursor = changed.at + changed.dur + gap;
-    later.forEach(function (s) {
-      var win = nextFree(cursor, Infinity, busy);
-      while (win.end - win.start < s.dur) win = nextFree(win.end, Infinity, busy);
-      s.at = win.start;
-      cursor = s.at + s.dur + gap;
-    });
-    sortSlots(day.slots);
-  }
-
   /** Unfinished, unpinned slots whose end has passed. */
   function missedSlots(schedule, today, nowMin) {
     var out = [];
@@ -310,7 +285,7 @@ window.PlannerEngine = (function () {
     toMin: toMin, fmtTime: fmtTime, parseDuration: parseDuration, fmtDuration: fmtDuration,
     isoToDate: isoToDate, dateToIso: dateToIso, addDays: addDays, isoWeekday: isoWeekday,
     dayPlan: dayPlan, blocksFor: blocksFor, sortSlots: sortSlots,
-    generateSchedule: generateSchedule, reflowDay: reflowDay,
+    generateSchedule: generateSchedule,
     missedSlots: missedSlots, lateItems: lateItems
   };
 })();

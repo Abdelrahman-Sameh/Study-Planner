@@ -39,17 +39,12 @@
         <input type="text" id="quickInput" class="grow" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m #work" />
         <button class="btn btn-primary">Add task</button>
       </form>
-      <div class="muted hint">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:2027-01-31</code></div>
-      <details class="more">
-        <summary>Add an event at a fixed time</summary>
-        <form id="eventForm" class="row">
-          <input type="text" id="eventTitle" class="grow" aria-label="Event" placeholder="Event" required />
-          <input type="date" id="eventDate" aria-label="Date" required />
-          <input type="time" id="eventTime" aria-label="Start time" value="10:00" required />
-          <input type="text" id="eventDur" class="w-dur" aria-label="Length" value="1h" />
-          <button class="btn">Add event</button>
-        </form>
-      </details>
+      <div class="muted hint">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:thursday</code>, <code>from:tomorrow</code>, a link, or <code>300 pages</code></div>
+      <div class="row quick-actions">
+        <button class="btn btn-sm" data-action="newEvent">Add event at a fixed time</button>
+        <select id="interruptSelect" aria-label="Something came up"></select>
+        <select id="extraSelect" aria-label="I have extra time today"></select>
+      </div>
     </div>
     <div id="todayContent"></div>
     <div id="overview" class="card" hidden>
@@ -69,6 +64,23 @@
 
   <section id="tab-schedule" class="panel">
     <div class="row no-print">
+      <div class="seg" role="group" aria-label="View">
+        <button class="btn btn-sm" id="viewWeek" data-action="viewWeek">Week</button>
+        <button class="btn btn-sm" id="viewList" data-action="viewList">List</button>
+      </div>
+    </div>
+    <div id="weekView">
+      <div class="row no-print">
+        <button class="btn btn-sm" data-action="calPrev" aria-label="Earlier">←</button>
+        <button class="btn btn-sm" data-action="calToday">Today</button>
+        <button class="btn btn-sm" data-action="calNext" aria-label="Later">→</button>
+        <strong id="calTitle"></strong>
+      </div>
+      <div id="calendar"></div>
+      <p class="muted">Drag a session to move it, or its lower edge to change its length (on a phone, press and hold first). Tap it to edit, or tap empty space to add. Everything not pinned or done rearranges around it.</p>
+    </div>
+    <div id="listView">
+    <div class="row no-print">
       <input type="text" id="searchInput" class="grow" aria-label="Search sessions" placeholder="Search tasks, categories, dates" />
       <select id="filterMode" aria-label="Show">
         <option value="all">All sessions</option>
@@ -79,6 +91,7 @@
       <button class="btn" data-action="collapse">Collapse all</button>
     </div>
     <div id="scheduleList"></div>
+    </div>
   </section>
 
   <section id="tab-planner" class="panel">
@@ -86,7 +99,25 @@
       <div class="card-head"><h2>Tasks</h2><button class="btn btn-sm" data-action="addTask">Add task</button></div>
       <p class="muted">High priority goes first, then the earliest due date, then the order here. Estimates accept <code>90m</code>, <code>1.5h</code>, <code>1h 30m</code> or <code>1:30</code>.</p>
       <datalist id="trackList"></datalist>
+      <input type="text" id="taskFilter" class="wide" aria-label="Filter tasks" placeholder="Filter tasks" />
       <div id="queueEditor"></div>
+    </div>
+    <div class="card" id="importCard">
+      <h2>Add many at once</h2>
+      <p class="muted">Choose or drop a course folder, videos or books. Lengths are read on this device and nothing is uploaded. You can check everything before it is added.</p>
+      <div class="row">
+        <button class="btn" data-action="pickFolder">Choose folder</button>
+        <button class="btn" data-action="pickFiles">Choose files or CSV</button>
+        <span id="importStatus" class="muted" role="status"></span>
+        <input type="file" id="folderInput" webkitdirectory multiple hidden />
+        <input type="file" id="filesInput" multiple hidden />
+      </div>
+      <textarea id="importText" aria-label="Paste a list" placeholder="Or paste a list, one per line:&#10;Networking:&#10;Lesson 1 12:34&#10;Clean Code 464 pages #books&#10;Write summary 45m due:thursday"></textarea>
+      <div class="row"><button class="btn" data-action="previewText">Preview list</button></div>
+    </div>
+    <div class="card">
+      <h2>Categories</h2>
+      <div id="categoryEditor"></div>
     </div>
     <div class="card">
       <div class="card-head"><h2>Weekly hours</h2><select id="templateSelect" aria-label="Weekly hours template"></select></div>
@@ -120,7 +151,10 @@
       <h2>Calendar and backup</h2>
       <div class="row">
         <button class="btn" data-action="ics">Export to calendar (.ics)</button>
-        <label class="check">Remind me <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
+        <label class="check"><input type="checkbox" id="notifyToggle" /> Notify me on this device when a session starts (while the app is open)</label>
+      </div>
+      <div class="row">
+        <label class="check">Calendar reminder <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
       </div>
       <div class="row">
         <button class="btn" data-action="exportJson">Export backup (.json)</button>
@@ -152,10 +186,50 @@
   <button data-tab="planner">Planner</button>
   <button data-tab="data">Data</button>
 </nav>
+
+<dialog id="slotDialog">
+  <form id="slotForm" method="dialog">
+    <h2 id="slotHeading"></h2>
+    <label class="field" id="slotTaskField"><span>What</span><select id="slotTask"></select></label>
+    <label class="field" id="slotTitleField"><span>Name</span><input type="text" id="slotTitle" /></label>
+    <div class="grid">
+      <label class="field"><span>Date</span><input type="date" id="slotDate" required /></label>
+      <label class="field"><span>Start</span><input type="time" id="slotStart" required /></label>
+      <label class="field"><span>Length</span><input type="text" id="slotDur" required /></label>
+    </div>
+    <label class="field"><span>Comment</span><input type="text" id="slotComment" /></label>
+    <label class="check" id="slotPinField"><input type="checkbox" id="slotPin" /> Pinned: keep this time when the schedule changes</label>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save</button>
+      <button class="btn" value="finish" id="slotFinish" formnovalidate>Finished now</button>
+      <button class="btn" value="postpone" id="slotPostpone" formnovalidate>Not today</button>
+      <button class="btn btn-danger" value="remove" id="slotRemove" formnovalidate>Remove</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importDialog">
+  <form id="importForm" method="dialog">
+    <h2 id="importHeading"></h2>
+    <div class="row">
+      <label class="check" id="groupField">Make <select id="importGroup"><option value="file">one task per file</option><option value="folder">one task per folder</option></select></label>
+      <label class="check">Category for all <input type="text" id="importTrack" list="trackList" placeholder="Keep as listed" /></label>
+    </div>
+    <p id="importNote" class="muted"></p>
+    <div id="importRows"></div>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="add" id="importAdd">Add</button>
+      <button class="btn" value="cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" class="toast no-print" role="status"></div>
 
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>
+<script src="frontend/importer.js"></script>
+<script src="frontend/calendar.js"></script>
 <script src="frontend/app.js"></script>
 </body>
 </html>

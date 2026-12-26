@@ -1,10 +1,12 @@
-/* UI, persistence and optional Firestore sync. All planning logic lives in scheduler.js / store.js. */
+/* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
-  var E = window.PlannerEngine, S = window.PlannerStore;
-  var STORAGE_KEY = "study_planner_app_v2";
+  var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar;
+  var STORAGE_KEY = "study_planner_app_v2"; // the format version is inside the data
   var V1_STORAGE_KEY = "study_planner_app_v1"; // read once to migrate, never written
   var SYNC_CFG_KEY = "study_planner_firebase_v1";
   var THEME_KEY = "study_planner_theme";
+  var VIEW_KEY = "study_planner_view";
+  var NOTIFY_KEY = "study_planner_notify";
   var DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var COLORS = 8; // .c0 .. .c7 in styles.css
 
@@ -59,7 +61,8 @@
   }
 
   var state = loadState();
-  var openDays = {};
+  var openDays = {}, openTasks = {};
+  var calStart = "", view = "week";
   var unscheduled = [];
   var syncDocRef = null, syncUnsub = null, pushTimer = null;
 
@@ -79,13 +82,18 @@
     }
   }
   function changed() { save(); renderAll(); }
-  /** For edits to rules or tasks: the visible schedule is outdated until the next replan. */
+  /** For edits to rules or tasks: replans right away, or marks the schedule outdated if the user turned that off. */
   function inputsChanged(rerender) {
-    state.dirty = true;
+    if (state.rules.auto) replan(); else state.dirty = true;
     save();
+    renderStats();
     renderBanners();
+    renderToday();
+    renderSchedule();
     if (rerender) renderPlanner();
   }
+  /** Same as inputsChanged, for use inside undoable(), which saves and renders by itself. */
+  function inputsEdited() { if (state.rules.auto) replan(); else state.dirty = true; }
   function touch(slot) { slot.mt = Date.now(); }
 
   /** Runs `fn`, then offers to put back the plan as it was before. */
@@ -127,37 +135,21 @@
     state.schedule.forEach(function (d) { d.slots.forEach(add); });
     return names;
   }
-  function color(track, names) { return "c" + (Math.max(0, names.indexOf(track)) % COLORS); }
+  function color(track, names) {
+    var own = state.rules.categories.find(function (c) { return c.name === track; });
+    return "c" + (own ? own.color : Math.max(0, names.indexOf(track)) % COLORS);
+  }
+  function taskOf(slot) { return state.queue.find(function (q) { return q.id === slot.itemId; }); }
+  function findSlot(id) {
+    for (var i = 0; i < state.schedule.length; i++) {
+      var s = state.schedule[i].slots.find(function (x) { return x.id === id; });
+      if (s) return { day: state.schedule[i], slot: s };
+    }
+    return null;
+  }
 
   function slotRow(day, slot, names) {
-    function moveTo(at, dur) {
-      slot.at = at; slot.dur = dur; slot.pinned = true;
-      E.reflowDay(state.schedule, day, slot, state.rules);
-      changed();
-    }
-    var start = el("input", { type: "time", value: E.fmtTime(slot.at), "aria-label": "Start time", onchange: function () {
-      if (!start.value) return renderAll();
-      // Keep an after-midnight session on the same planner day.
-      var at = E.toMin(start.value), plan = E.dayPlan(day.date, state.rules);
-      if (plan.end > 1440 && at + 1440 < plan.end && at < plan.start) at += 1440;
-      moveTo(at, slot.dur);
-    } });
-    var length = el("input", { type: "text", class: "w-dur", value: E.fmtDuration(slot.dur), "aria-label": "Length", onchange: function () {
-      moveTo(slot.at, Math.min(1440, E.parseDuration(length.value, slot.dur)));
-    } });
-    var date = el("input", { type: "date", value: day.date, "aria-label": "Move to date", onchange: function () {
-      if (!date.value || date.value === day.date) return renderAll();
-      day.slots.splice(day.slots.indexOf(slot), 1);
-      slot.pinned = true;
-      addSlot(date.value, slot);
-      dropEmptyDays();
-      changed();
-      toast("Moved to " + prettyDate(date.value));
-    } });
-    var comment = el("input", { type: "text", class: "grow", value: slot.comment, placeholder: "Comment", "aria-label": "Comment", onchange: function () {
-      slot.comment = comment.value; touch(slot); save();
-    } });
-
+    var task = taskOf(slot), kind = task && task.kind !== "task" && I.KINDS[task.kind];
     return el("div", { class: "slot-row " + color(slot.track, names) + (slot.done ? " done" : "") },
       el("input", { type: "checkbox", checked: slot.done, "aria-label": "Done: " + slot.title, onchange: function () {
         slot.done = !slot.done; touch(slot); changed();
@@ -167,18 +159,143 @@
         el("div", { class: "slot-meta" },
           el("span", { class: "slot-time" }, range(slot) + " · " + E.fmtDuration(slot.dur)),
           el("span", { class: "tag" }, slot.track),
+          kind && el("span", {}, kind.label),
           slot.pinned && el("span", { class: "tag plain" }, "Pinned"),
+          task && task.link && el("a", { href: task.link, target: "_blank", rel: "noopener noreferrer" }, "Open link"),
           slot.note && el("span", {}, slot.note)),
         slot.comment && el("div", { class: "slot-comment" }, slot.comment)),
-      el("details", { class: "slot-edit no-print" },
-        el("summary", { "aria-label": "Edit " + slot.title }, "Edit"),
-        el("div", { class: "row" }, start, length, date, comment,
-          el("button", { class: "btn btn-sm", title: "Pinned sessions keep their time when you replan", onclick: function () {
-            slot.pinned = !slot.pinned; changed();
-          } }, slot.pinned ? "Unpin" : "Pin"),
-          el("button", { class: "btn btn-sm btn-danger", title: "Removes this session only. Delete the task in Planner to drop it entirely.", onclick: function () {
-            undoable("Session removed", function () { day.slots.splice(day.slots.indexOf(slot), 1); dropEmptyDays(); });
-          } }, "Remove"))));
+      el("button", { class: "btn btn-sm no-print", "aria-label": "Edit " + slot.title, onclick: function () { openSlot(slot.id); } }, "Edit"));
+  }
+
+  /** Puts a session at a chosen time, pins it there, and lets the rest of the plan flow around it. */
+  function moveSlot(id, date, at, dur) {
+    undoable("Moved. The rest was rearranged", function () { place(id, date, at, dur); replan(); });
+  }
+  function place(id, date, at, dur) {
+    var f = findSlot(id);
+    if (!f) return;
+    f.day.slots.splice(f.day.slots.indexOf(f.slot), 1);
+    // A shorter or longer session covers less or more of its task; the difference is planned elsewhere.
+    if (f.slot.itemId && !f.slot.done && dur !== f.slot.dur) f.slot.credit = dur * state.rules.speed;
+    f.slot.at = at; f.slot.dur = dur; f.slot.pinned = true;
+    addSlot(date, f.slot);
+    dropEmptyDays();
+  }
+
+  // --- Session dialog (edit, or add when editing.id is empty) ---
+  var editing = null;
+  function openSlot(id) {
+    var f = findSlot(id);
+    if (!f) return;
+    var today = todayISO(), task = taskOf(f.slot);
+    editing = { id: id };
+    $("slotHeading").textContent = f.slot.title;
+    $("slotTaskField").hidden = true;
+    $("slotTitleField").hidden = !!task;
+    $("slotPinField").hidden = f.slot.done;
+    $("slotFinish").hidden = f.slot.done;
+    $("slotPostpone").hidden = !task || f.slot.done;
+    $("slotRemove").hidden = false;
+    fillSlotForm(f.slot.title, f.day.date, f.slot.at, f.slot.dur, f.slot.comment, f.slot.pinned);
+    $("slotPostpone").textContent = f.day.date > today ? "Not on this day" : "Not today";
+    $("slotDialog").showModal();
+  }
+  function newSlot(date, at) {
+    editing = { id: "" };
+    $("slotHeading").textContent = "Add to the schedule";
+    $("slotTaskField").hidden = $("slotTitleField").hidden = false;
+    $("slotPinField").hidden = $("slotFinish").hidden = $("slotPostpone").hidden = $("slotRemove").hidden = true;
+    $("slotTask").replaceChildren();
+    options($("slotTask"), [["", "Event (meeting, appointment…)"]].concat(state.queue.map(function (q) { return [q.id, q.track + ": " + q.title]; })), "");
+    fillSlotForm("", date, at, 60, "", true);
+    $("slotDialog").showModal();
+    $("slotTitle").focus();
+  }
+  function fillSlotForm(title, date, at, dur, comment, pinned) {
+    $("slotTitle").value = title;
+    $("slotDate").value = date;
+    $("slotStart").value = E.fmtTime(at);
+    $("slotDur").value = E.fmtDuration(dur);
+    $("slotComment").value = comment;
+    $("slotPin").checked = pinned;
+  }
+  /** An early-morning time on a day whose hours run past midnight means the night that follows. */
+  function startOn(date, hhmm) {
+    var at = E.toMin(hhmm), plan = E.dayPlan(date, state.rules);
+    return plan.end > 1440 && at + 1440 < plan.end && at < plan.start ? at + 1440 : at;
+  }
+  $("slotTask").addEventListener("change", function () { $("slotTitleField").hidden = !!this.value; });
+  $("slotForm").addEventListener("submit", function (e) {
+    var action = (e.submitter && e.submitter.value) || "save";
+    if (action === "cancel") return;
+    var date = $("slotDate").value, start = $("slotStart").value, comment = $("slotComment").value.trim(), title = $("slotTitle").value.trim();
+    var f = editing.id && findSlot(editing.id);
+    if (editing.id && !f) return toast("That session no longer exists");
+    var dur = Math.min(1440, E.parseDuration($("slotDur").value, f ? f.slot.dur : 60));
+
+    if (!f) {
+      var task = state.queue.find(function (q) { return q.id === $("slotTask").value; });
+      undoable("Added to " + prettyDate(date), function () {
+        addSlot(date, {
+          id: S.uid("e"), itemId: task ? task.id : "", track: task ? task.track : "Event", title: task ? task.title : title || "Event", note: task ? task.note : "",
+          at: startOn(date, start), dur: dur, credit: task ? dur * state.rules.speed : 0, done: false, pinned: true, comment: comment, mt: comment ? Date.now() : 0
+        });
+        replan();
+      });
+    } else if (action === "remove") {
+      undoable(f.slot.itemId ? "Session removed. Its work is planned again when the schedule updates" : "Event removed", function () {
+        f.day.slots.splice(f.day.slots.indexOf(f.slot), 1);
+        dropEmptyDays();
+      });
+    } else if (action === "finish") {
+      undoable("Finished. Later work moves up", function () {
+        var spent = nowMin() - f.slot.at;
+        if (f.day.date === todayISO() && spent >= 5 && spent < f.slot.dur) f.slot.dur = spent;
+        f.slot.done = true;
+        touch(f.slot);
+        replan();
+      });
+    } else if (action === "postpone") {
+      undoable("Postponed", function () {
+        var base = f.day.date > todayISO() ? f.day.date : todayISO();
+        taskOf(f.slot).from = E.addDays(base, 1);
+        f.day.slots.splice(f.day.slots.indexOf(f.slot), 1);
+        replan();
+      });
+    } else {
+      var at = E.fmtTime(f.slot.at) === start && date === f.day.date ? f.slot.at : startOn(date, start);
+      var moved = date !== f.day.date || at !== f.slot.at || dur !== f.slot.dur;
+      undoable(moved ? "Moved. The rest was rearranged" : "Saved", function () {
+        if (comment !== f.slot.comment) { f.slot.comment = comment; touch(f.slot); }
+        if (!f.slot.itemId && title) f.slot.title = title;
+        if (moved) { place(f.slot.id, date, at, dur); replan(); } else f.slot.pinned = $("slotPin").checked;
+      });
+    }
+  });
+
+  // --- Last-minute changes ---
+  function interrupt(mins) {
+    var today = todayISO(), now = nowMin(), plan = E.dayPlan(today, state.rules);
+    if (mins === "rest") mins = Math.max(5, (plan.on && plan.end > now ? plan.end : 1440) - now);
+    undoable("Rescheduled around it", function () {
+      addSlot(today, { id: S.uid("e"), itemId: "", track: "Busy", title: "Something came up", note: "", at: now, dur: mins, credit: 0, done: false, pinned: true, comment: "", mt: 0 });
+      replan();
+    });
+  }
+  function extraTime(mins) {
+    var today = todayISO(), now = nowMin(), plan = E.dayPlan(today, state.rules);
+    var used = state.schedule.reduce(function (a, d) {
+      return d.date !== today ? a : d.slots.reduce(function (b, s) { return b + (s.itemId && (s.done || s.pinned) ? s.dur : 0); }, a);
+    }, 0);
+    var open = plan.on && plan.end > now;
+    undoable("Added " + E.fmtDuration(mins) + " today", function () {
+      state.rules.exceptions.unshift({
+        id: S.uid("x"), name: "Extra time", from: today, to: today, off: false, days: [],
+        start: E.fmtTime(open ? plan.start : now), end: E.fmtTime((open ? plan.end : now) + mins),
+        budget: Math.min(1440, open ? plan.budget + mins : used + mins)
+      });
+      replan();
+    });
   }
 
   function addSlot(date, slot) {
@@ -205,11 +322,12 @@
     var total = 0, done = 0, left = 0, week = 0, finish = "", today = todayISO(), weekEnd = E.addDays(today, 7);
     state.schedule.forEach(function (d) {
       d.slots.forEach(function (s) {
+        if (!s.itemId) return; // events are not work to finish
         total++;
         if (s.done) { done++; return; }
         left += s.dur;
         if (d.date >= today && d.date < weekEnd) week += s.dur;
-        if (s.itemId) finish = d.date;
+        finish = d.date;
       });
     });
     var pct = total ? Math.round(done / total * 100) : 0;
@@ -279,7 +397,39 @@
     }));
   }
 
+  function renderCalendar() {
+    var today = todayISO(), phone = window.matchMedia("(max-width: 640px)").matches, count = phone ? 3 : 7;
+    if (!calStart) calStart = phone ? today : E.addDays(today, -((E.isoWeekday(today) - state.rules.weekStart + 7) % 7));
+    var dates = [], names = trackNames();
+    for (var i = 0; i < count; i++) dates.push(E.addDays(calStart, i));
+    $("calTitle").textContent = prettyDate(dates[0]) + " – " + prettyDate(dates[count - 1]);
+    C.render($("calendar"), {
+      dates: dates, rules: state.rules, today: today, nowMin: nowMin(),
+      slotsOn: function (date) { var d = state.schedule.find(function (x) { return x.date === date; }); return d ? d.slots : []; },
+      colorOf: function (s) { return color(s.track, names); },
+      dayLabel: function (date) { return E.isoToDate(date).toLocaleDateString(undefined, { weekday: "short", day: "numeric" }); },
+      onMove: moveSlot, onOpen: openSlot, onCreate: newSlot
+    });
+  }
+  function calMove(dir) {
+    return function () {
+      calStart = dir ? E.addDays(calStart || todayISO(), dir * (window.matchMedia("(max-width: 640px)").matches ? 3 : 7)) : "";
+      renderCalendar();
+    };
+  }
+  function setView(v) {
+    view = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
+    renderSchedule();
+  }
+
   function renderSchedule() {
+    if (C.isDragging()) return;
+    $("weekView").hidden = view !== "week";
+    $("listView").hidden = view === "week";
+    $("viewWeek").classList.toggle("on", view === "week");
+    $("viewList").classList.toggle("on", view !== "week");
+    if (view === "week") return renderCalendar();
     var q = $("searchInput").value.trim().toLowerCase(), mode = $("filterMode").value, today = todayISO(), names = trackNames();
     var cards = [];
     state.schedule.forEach(function (day) {
@@ -329,6 +479,12 @@
     var s = options(el("select", { "aria-label": label, onchange: function () { obj[key] = s.value; inputsChanged(); } }), pairs, obj[key]);
     return s;
   }
+  function weekStartSelect() {
+    var s = options(el("select", { "aria-label": "Week starts on", onchange: function () {
+      state.rules.weekStart = +s.value; calStart = ""; changed(); renderPlanner();
+    } }), DAY_NAMES.map(function (n, i) { return [String(i), n]; }), String(state.rules.weekStart));
+    return s;
+  }
   function dayPicker(obj) {
     return el("div", { class: "days", role: "group", "aria-label": "Weekdays (none selected means every day)" }, DAY_NAMES.map(function (nm, i) {
       var on = obj.days.indexOf(i) !== -1;
@@ -340,7 +496,7 @@
   }
   function removeButton(list, obj, what) {
     return el("button", { class: "btn btn-sm btn-danger", "aria-label": "Remove " + what, onclick: function () {
-      undoable(what + " removed", function () { list.splice(list.indexOf(obj), 1); state.dirty = true; });
+      undoable(what + " removed", function () { list.splice(list.indexOf(obj), 1); inputsEdited(); });
     } }, "×");
   }
   function fill(id, nodes) { var box = $(id); box.replaceChildren.apply(box, nodes); }
@@ -354,10 +510,15 @@
       field("Shortest session", bound(r, "minChunk", "text", "Shortest session", { duration: true, after: function () { r.minChunk = Math.max(5, r.minChunk); } })),
       field("Longest session (0 = no limit)", bound(r, "maxChunk", "text", "Longest session", { duration: true })),
       field("Pace (1.25 = 25% faster than estimated)", bound(r, "speed", "number", "Pace", { min: 0.1, max: 5, step: 0.05 })),
+      field("Length when none is given", bound(r, "defaultMin", "text", "Length when none is given", { duration: true, after: function () { r.defaultMin = Math.max(5, r.defaultMin); } })),
+      field("Minutes per book page", bound(r, "minPerPage", "number", "Minutes per book page", { min: 0.1, max: 60, step: 0.1 })),
+      field("Week starts on", weekStartSelect()),
+      el("label", { class: "check" }, el("input", { type: "checkbox", checked: r.auto, onchange: function () { r.auto = !r.auto; inputsChanged(); } }), "Update the schedule as soon as something changes"),
       field("Order", boundSelect(r, "mode", [["sequential", "One task after another"], ["balanced", "Share time between categories"]], "Order"))
     ]);
 
-    fill("weekEditor", [1, 2, 3, 4, 5, 6, 0].map(function (i) {
+    fill("weekEditor", DAY_NAMES.map(function (_, n) {
+      var i = (n + r.weekStart) % 7;
       var w = r.week[i];
       return el("div", { class: "edit-row week-row" + (w.on ? "" : " off") },
         el("label", { class: "check" }, el("input", { type: "checkbox", checked: w.on, onchange: function () { w.on = !w.on; inputsChanged(true); } }), DAY_NAMES[i]),
@@ -385,28 +546,167 @@
 
     var done = {};
     state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.done && s.itemId) done[s.itemId] = (done[s.itemId] || 0) + s.credit; }); });
-    fill("trackList", trackNames().map(function (t) { return el("option", { value: t }); }));
-    fill("queueEditor", state.queue.map(function (item, i) {
-      function move(by) {
-        return function () { state.queue.splice(i, 1); state.queue.splice(i + by, 0, item); inputsChanged(true); };
-      }
-      var cat = bound(item, "track", "text", "Category", { required: true });
-      cat.setAttribute("list", "trackList");
-      return el("div", { class: "edit-row task-row" },
-        el("div", { class: "order" },
-          el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: move(-1) }, "↑"),
-          el("button", { class: "btn btn-sm", disabled: i === state.queue.length - 1, "aria-label": "Move down", onclick: move(1) }, "↓")),
-        bound(item, "title", "text", "Task", { required: true, class: "grow" }), cat,
-        bound(item, "min1x", "text", "Estimate", { duration: true, class: "w-dur", after: function () { item.min1x = Math.max(5, item.min1x); } }),
-        boundSelect(item, "priority", [["high", "High"], ["normal", "Normal"], ["low", "Low"]], "Priority"),
-        bound(item, "due", "date", "Due date", { optional: true }),
-        bound(item, "note", "text", "Note", { placeholder: "Note" }),
-        el("span", { class: "muted w-pct" }, Math.min(100, Math.round((done[item.id] || 0) / item.min1x * 100)) + "%"),
-        removeButton(state.queue, item, "Task"));
-    }));
-    if (!state.queue.length) fill("queueEditor", [el("p", { class: "muted" }, "No tasks yet.")]);
+    renderTasks(done);
+    renderCategories();
     $("calAlertMin").value = r.alertMin;
   }
+
+  function renderTasks(done) {
+    var filter = $("taskFilter").value.trim().toLowerCase();
+    $("taskFilter").hidden = state.queue.length < 8 && !filter;
+    var rows = [];
+    state.queue.forEach(function (item, i) {
+      if (filter && [item.title, item.track, item.note].join(" ").toLowerCase().indexOf(filter) === -1) return;
+      function moveTo(j) {
+        return function () { state.queue.splice(i, 1); state.queue.splice(j, 0, item); inputsChanged(true); };
+      }
+      var cat = bound(item, "track", "text", "Category", { required: true, after: renderCategories });
+      cat.setAttribute("list", "trackList");
+      var more = el("details", { class: "task-more", open: !!openTasks[item.id], ontoggle: function () { openTasks[item.id] = more.open; } },
+        el("summary", {}, ["More", item.priority !== "normal" && item.priority + " priority", item.due && "due " + prettyDate(item.due), item.from && "from " + prettyDate(item.from)].filter(Boolean).join(" · ")),
+        el("div", { class: "grid" },
+          field("Priority", boundSelect(item, "priority", [["high", "High"], ["normal", "Normal"], ["low", "Low"]], "Priority")),
+          field("Due", bound(item, "due", "date", "Due date", { optional: true })),
+          field("Not before", bound(item, "from", "date", "Not before", { optional: true })),
+          field("Type", boundSelect(item, "kind", Object.keys(I.KINDS).map(function (k) { return [k, I.KINDS[k].label]; }), "Type")),
+          field("Link", bound(item, "link", "url", "Link", { placeholder: "https://", after: function () { if (item.link && !/^https?:\/\//i.test(item.link)) item.link = "https://" + item.link; } })),
+          field("Note", bound(item, "note", "text", "Note"))),
+        el("div", { class: "row" },
+          el("button", { class: "btn btn-sm", disabled: i === 0, onclick: moveTo(0) }, "Move to top"),
+          el("button", { class: "btn btn-sm", disabled: i === state.queue.length - 1, onclick: moveTo(state.queue.length - 1) }, "Move to bottom")));
+      rows.push(el("div", { class: "edit-row task-row" },
+        el("div", { class: "order" },
+          el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: moveTo(i - 1) }, "↑"),
+          el("button", { class: "btn btn-sm", disabled: i === state.queue.length - 1, "aria-label": "Move down", onclick: moveTo(i + 1) }, "↓")),
+        bound(item, "title", "text", "Task", { required: true, class: "grow" }), cat,
+        bound(item, "min1x", "text", "Estimate", { duration: true, class: "w-dur", after: function () { item.min1x = Math.max(5, item.min1x); } }),
+        el("span", { class: "muted w-pct" }, Math.min(100, Math.round((done[item.id] || 0) / item.min1x * 100)) + "%"),
+        removeButton(state.queue, item, "Task"), more));
+    });
+    if (!rows.length) rows.push(el("p", { class: "muted" }, filter ? "No tasks match." : "No tasks yet."));
+    fill("queueEditor", rows);
+  }
+
+  function renderCategories() {
+    var names = trackNames();
+    fill("trackList", names.map(function (t) { return el("option", { value: t }); }));
+    fill("categoryEditor", names.length ? names.map(function (name) {
+      var mine = state.queue.filter(function (q) { return q.track === name; });
+      var input = el("input", { type: "text", value: name, "aria-label": "Category name", onchange: function () {
+        var to = input.value.trim();
+        if (!to || to === name) { input.value = name; return; }
+        undoable("Category renamed", function () {
+          state.queue.forEach(function (q) { if (q.track === name) q.track = to; });
+          state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.track === name) s.track = to; }); });
+          state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== to; });
+          state.rules.categories.forEach(function (c) { if (c.name === name) c.name = to; });
+        });
+        renderPlanner();
+      } });
+      var current = color(name, names), swatches = [];
+      for (var i = 0; i < COLORS; i++) swatches.push(swatch(name, i, current === "c" + i));
+      return el("div", { class: "edit-row" }, input, el("div", { class: "row", style: "margin:0" }, swatches),
+        el("span", {}, mine.length + (mine.length === 1 ? " task, " : " tasks, ") + E.fmtDuration(mine.reduce(function (a, q) { return a + q.min1x; }, 0))),
+        mine.length > 0 && el("button", { class: "btn btn-sm btn-danger", onclick: function () {
+          undoable("Removed all tasks in " + name, function () {
+            state.queue = state.queue.filter(function (q) { return q.track !== name; });
+            inputsEdited();
+          });
+        } }, "Delete tasks"));
+    }) : [el("p", { class: "muted" }, "Categories appear here once you have tasks.")]);
+  }
+  function swatch(name, i, on) {
+    return el("button", { class: "swatch c" + i + (on ? " on" : ""), "aria-label": "Colour " + (i + 1) + " for " + name, "aria-pressed": String(on), onclick: function () {
+      state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== name; }).concat({ name: name, color: i });
+      changed();
+    } });
+  }
+
+  // --- Importing many tasks, with a preview ---
+  var pending = null; // { files } or { tasks }
+  function status(msg) { $("importStatus").textContent = msg; }
+  function importFiles(entries) {
+    var csv = entries.length === 1 && /\.(csv|tsv)$/i.test(entries[0].path);
+    if (csv) return entries[0].file.text().then(previewText);
+    status("Reading files…");
+    return I.measure(entries, state.rules, function (n, all) { status("Read " + n + " of " + all); }).then(function (files) {
+      status("");
+      if (!files.length) return toast("No videos, audio, books or documents found there");
+      preview({ files: files });
+    }).catch(function (err) { status(""); toast("Could not read the files: " + err.message); });
+  }
+  function previewText(text) {
+    var tasks = I.textToTasks(text, state.rules, todayISO());
+    if (!tasks.length) return toast("Nothing to add. Put one task on each line");
+    preview({ tasks: tasks });
+  }
+  function preview(source) {
+    pending = source;
+    $("groupField").hidden = !source.files;
+    $("importTrack").value = "";
+    renderPreview();
+    $("importDialog").showModal();
+  }
+  function renderPreview() {
+    var have = {};
+    state.queue.forEach(function (q) { have[q.track + "\n" + q.title] = true; });
+    if (pending.files) pending.tasks = I.filesToTasks(pending.files, $("importGroup").value, state.rules);
+    var guessed = 0, dupes = 0;
+    pending.tasks.forEach(function (t) {
+      if (t.guessed) guessed++;
+      t.skip = !!have[t.track + "\n" + t.title];
+      if (t.skip) dupes++;
+    });
+    $("importNote").textContent = [
+      guessed && guessed + " with an unknown length (highlighted) use " + E.fmtDuration(state.rules.defaultMin) + ". Correct them here or later.",
+      dupes && dupes + " already in your plan, so not selected."].filter(Boolean).join(" ");
+    fill("importRows", pending.tasks.map(function (t) {
+      var title = el("input", { type: "text", value: t.title, "aria-label": "Task", onchange: function () { t.title = title.value.trim() || t.title; title.value = t.title; } });
+      var track = el("input", { type: "text", class: "imp-track", value: t.track, "aria-label": "Category", onchange: function () { t.track = track.value.trim() || t.track; track.value = t.track; } });
+      var len = el("input", { type: "text", class: t.guessed && "guessed", value: E.fmtDuration(t.min1x), "aria-label": "Length", onchange: function () {
+        t.min1x = E.parseDuration(len.value, t.min1x); len.value = E.fmtDuration(t.min1x); len.classList.remove("guessed"); previewTotal();
+      } });
+      return el("div", { class: "import-row" },
+        el("input", { type: "checkbox", checked: !t.skip, "aria-label": "Include " + t.title, onchange: function () { t.skip = !t.skip; previewTotal(); } }), title, track, len);
+    }));
+    previewTotal();
+  }
+  function chosen() { return pending.tasks.filter(function (t) { return !t.skip; }); }
+  function previewTotal() {
+    var list = chosen();
+    $("importHeading").textContent = "Check before adding (" + E.fmtDuration(list.reduce(function (a, t) { return a + t.min1x; }, 0)) + ")";
+    $("importAdd").textContent = "Add " + list.length + (list.length === 1 ? " task" : " tasks");
+    $("importAdd").disabled = !list.length;
+  }
+  $("importGroup").addEventListener("change", renderPreview);
+  $("importForm").addEventListener("submit", function (e) {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    var list = chosen(), track = $("importTrack").value.trim();
+    undoable("Added " + list.length + (list.length === 1 ? " task" : " tasks"), function () {
+      list.forEach(function (t) { state.queue.push(S.newTask({ track: track || t.track, title: t.title, kind: t.kind, min1x: t.min1x, note: t.note, link: t.link, priority: t.priority, due: t.due, from: t.from })); });
+      replan();
+    });
+    $("importText").value = "";
+  });
+  ["folderInput", "filesInput"].forEach(function (id) {
+    $(id).addEventListener("change", function () {
+      var entries = Array.from(this.files).map(function (f) { return { file: f, path: f.webkitRelativePath || f.name }; });
+      this.value = "";
+      if (entries.length) importFiles(entries);
+    });
+  });
+  document.addEventListener("dragover", function (e) {
+    if (Array.from(e.dataTransfer.types).indexOf("Files") === -1) return;
+    e.preventDefault(); // otherwise a missed drop would navigate away from the app
+    $("importCard").classList.add("drop");
+  });
+  document.addEventListener("dragleave", function (e) { if (!e.relatedTarget) $("importCard").classList.remove("drop"); });
+  document.addEventListener("drop", function (e) {
+    if (Array.from(e.dataTransfer.types).indexOf("Files") === -1) return;
+    e.preventDefault();
+    $("importCard").classList.remove("drop");
+    I.fromDrop(e.dataTransfer).then(importFiles);
+  });
 
   function renderTitle() { document.title = state.rules.name + " · Time Planner"; }
   function renderAll() {
@@ -449,9 +749,16 @@
       try { localStorage.setItem(THEME_KEY, light ? "light" : "dark"); } catch (e) {}
     },
     replan: function () { doReplan(); switchTab("schedule"); },
+    viewWeek: function () { setView("week"); },
+    viewList: function () { setView("list"); },
+    calPrev: calMove(-1), calToday: calMove(0), calNext: calMove(1),
+    newEvent: function () { newSlot(todayISO(), Math.ceil((nowMin() + 1) / 30) * 30 % 1440); },
+    pickFolder: function () { $("folderInput").click(); },
+    pickFiles: function () { $("filesInput").click(); },
+    previewText: function () { previewText($("importText").value); },
     expand: function () { state.schedule.forEach(function (d) { openDays[d.date] = true; }); renderSchedule(); },
     collapse: function () { openDays = {}; renderSchedule(); },
-    addTask: function () { addPlannerRow(state.queue, { id: S.uid("t"), track: "General", title: "New task", min1x: 30, note: "", priority: "normal", due: "" }); },
+    addTask: function () { var t = S.newTask({ title: "New task", min1x: state.rules.defaultMin }); openTasks[t.id] = true; $("taskFilter").value = ""; addPlannerRow(state.queue, t); },
     addBlock: function () { addPlannerRow(state.rules.blocks, { id: S.uid("b"), name: "Busy", start: "12:00", dur: 60, days: [] }); },
     addException: function () {
       var t = todayISO();
@@ -466,7 +773,7 @@
     ics: function () { download("time-planner.ics", "text/calendar;charset=utf-8", S.toICS(state, new Date())); },
     exportJson: function () { download("time-planner-backup.json", "application/json", JSON.stringify(state, null, 2)); },
     importJson: function () { $("importFile").click(); },
-    print: function () { actions.expand(); switchTab("schedule"); window.print(); },
+    print: function () { setView("list"); actions.expand(); switchTab("schedule"); window.print(); },
     connect: connectSync, pushNow: forcePush, pullNow: forcePull, disconnect: disconnectSync
   };
   document.addEventListener("click", function (e) {
@@ -477,24 +784,24 @@
 
   $("quickAdd").addEventListener("submit", function (e) {
     e.preventDefault();
-    var item = S.parseQuickAdd($("quickInput").value);
+    var item = S.parseQuickAdd($("quickInput").value, { rules: state.rules, today: todayISO() });
     if (!item) return toast("Give the task a name");
     undoable("Added “" + item.title + "” (" + E.fmtDuration(item.min1x) + ")", function () { state.queue.push(item); replan(); });
     $("quickInput").value = "";
   });
-  $("eventForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var title = $("eventTitle").value.trim();
-    undoable("Added “" + title + "”", function () {
-      addSlot($("eventDate").value, {
-        id: S.uid("e"), itemId: "", track: "Event", title: title, note: "", at: E.toMin($("eventTime").value),
-        dur: Math.min(1440, E.parseDuration($("eventDur").value, 60)), credit: 0, done: false, pinned: true, comment: "", mt: 0
-      });
-      replan();
-    });
-    $("eventTitle").value = "";
+  options($("interruptSelect"), [["", "Something came up…"], ["15", "Busy for 15 minutes"], ["30", "Busy for 30 minutes"], ["60", "Busy for 1 hour"], ["120", "Busy for 2 hours"], ["rest", "Busy for the rest of today"]], "");
+  $("interruptSelect").addEventListener("change", function () {
+    var v = this.value;
+    this.value = "";
+    if (v) interrupt(v === "rest" ? v : +v);
   });
-  $("eventDate").value = todayISO();
+  options($("extraSelect"), [["", "I have extra time…"], ["30", "30 more minutes today"], ["60", "1 more hour today"], ["120", "2 more hours today"]], "");
+  $("extraSelect").addEventListener("change", function () {
+    var v = +this.value;
+    this.value = "";
+    if (v) extraTime(v);
+  });
+  $("taskFilter").addEventListener("input", renderPlanner);
   $("searchInput").addEventListener("input", renderSchedule);
   $("filterMode").addEventListener("change", renderSchedule);
   $("generalNotes").addEventListener("input", function () { state.notes = this.value; state.notesMt = Date.now(); save(); });
@@ -508,13 +815,13 @@
   $("templateSelect").addEventListener("change", function () {
     var t = S.TEMPLATES[this.value];
     this.value = "";
-    if (t) undoable("Weekly hours replaced", function () { state.rules.week = S.clone(t.week); state.dirty = true; });
+    if (t) undoable("Weekly hours replaced", function () { state.rules.week = S.clone(t.week); inputsEdited(); });
   });
   options($("presetSelect"), [["", "Add a preset…"], ["lunch", "Lunch"], ["sleep", "Sleep"], ["prayers", "Five daily prayers"]], "");
   $("presetSelect").addEventListener("change", function () {
     var key = this.value;
     this.value = "";
-    if (key) undoable("Busy times added", function () { state.rules.blocks = state.rules.blocks.concat(S.presetBlocks(key)); state.dirty = true; });
+    if (key) undoable("Busy times added", function () { state.rules.blocks = state.rules.blocks.concat(S.presetBlocks(key)); inputsEdited(); });
   });
 
   $("importFile").addEventListener("change", function (e) {
@@ -560,7 +867,10 @@
   }
   function receive(data) {
     var remote;
-    try { remote = S.normalize(data, todayISO()); } catch (err) { return syncError("Cloud data not usable")(err); }
+    try { remote = S.normalize(data, todayISO()); } catch (err) {
+      stopSync(); // never push over data this version cannot read
+      return syncError("Sync stopped")(err);
+    }
     var result = S.merge(state, remote, Date.now());
     if (result.changed) {
       if (remote.planId !== state.planId && (state.queue.length || state.schedule.length)) {
@@ -658,15 +968,44 @@
     try { state = S.normalize(JSON.parse(e.newValue), todayISO()); renderAll(); } catch (err) {}
   });
 
+  // --- Start-of-session notifications: this device only, while the app is open ---
+  function notifyOn() { try { return localStorage.getItem(NOTIFY_KEY) === "1" && Notification.permission === "granted"; } catch (e) { return false; } }
+  function setNotify(on) { try { localStorage.setItem(NOTIFY_KEY, on ? "1" : "0"); } catch (e) {} $("notifyToggle").checked = notifyOn(); }
+  $("notifyToggle").addEventListener("change", function () {
+    if (!this.checked) return setNotify(false);
+    if (!("Notification" in window)) { setNotify(false); return toast("Not supported here. On iPhone, add the app to the Home Screen first"); }
+    Notification.requestPermission().then(function (p) {
+      setNotify(p === "granted");
+      if (p !== "granted") toast("Notifications are blocked in your browser settings");
+    });
+  });
+  var lastTick = nowMin();
+  function notifyStarts() {
+    var now = nowMin(), day = state.schedule.find(function (d) { return d.date === todayISO(); });
+    if (notifyOn() && day) {
+      day.slots.forEach(function (s) {
+        if (s.done || s.at <= lastTick || s.at > now) return;
+        var body = { body: range(s) + " · " + s.track, icon: "icon.svg", tag: s.id };
+        navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(s.title, body); }).catch(function () {});
+      });
+    }
+    lastTick = now;
+  }
+
   // Keep "now", missed sessions and the date current while the app stays open.
   setInterval(function () {
+    notifyStarts();
     renderBanners();
-    if (!$("todayContent").querySelector("details[open]")) renderToday();
-  }, 60000);
+    renderToday();
+    if (view === "week") renderSchedule();
+  }, 30000);
+  window.matchMedia("(max-width: 640px)").addEventListener("change", function () { calStart = ""; renderSchedule(); });
 
   // --- Start ---
   try {
     if (localStorage.getItem(THEME_KEY) === "light") actions.theme();
+    if (localStorage.getItem(VIEW_KEY) === "list") view = "list";
+    $("notifyToggle").checked = notifyOn();
     var saved = JSON.parse(localStorage.getItem(SYNC_CFG_KEY));
     if (saved) {
       $("firebaseCfgInput").value = JSON.stringify(saved.cfg, null, 2);

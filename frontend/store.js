@@ -3,6 +3,7 @@
 window.PlannerStore = (function () {
   var E = window.PlannerEngine;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
+  var VERSION = 3;
   var seq = 0;
 
   function uid(prefix) {
@@ -19,8 +20,8 @@ window.PlannerStore = (function () {
   function defaultRules(today) {
     return {
       name: "My plan", startDate: today, speed: 1, breakMin: 10, minChunk: 25, maxChunk: 90,
-      mode: "sequential", alertMin: 10,
-      week: week([1, 2, 3, 4, 5], "09:00", "17:00", 360),
+      mode: "sequential", alertMin: 10, auto: true, defaultMin: 30, minPerPage: 2, weekStart: 0, categories: [],
+      week: week([0, 1, 2, 3, 4], "09:00", "17:00", 360),
       exceptions: [],
       blocks: [{ id: "lunch", name: "Lunch", start: "12:30", dur: 60, days: [] }]
     };
@@ -28,18 +29,19 @@ window.PlannerStore = (function () {
 
   function emptyState(today) {
     return {
-      version: 2, planId: uid("p"), rev: 0, updatedAt: 0, notes: "", notesMt: 0, dirty: false,
+      version: VERSION, planId: uid("p"), rev: 0, updatedAt: 0, notes: "", notesMt: 0, dirty: false,
       rules: defaultRules(today), queue: [], schedule: []
     };
   }
 
   /* Starting points for the weekly pattern. They change availability only, never tasks. */
   var TEMPLATES = {
-    work: { label: "Work week (Mon–Fri, 9–5)", week: week([1, 2, 3, 4, 5], "09:00", "17:00", 360) },
+    work: { label: "Work week (Sun–Thu, 9–5)", week: week([0, 1, 2, 3, 4], "09:00", "17:00", 360) },
+    workMon: { label: "Work week (Mon–Fri, 9–5)", week: week([1, 2, 3, 4, 5], "09:00", "17:00", 360) },
     evenings: {
-      label: "Evenings + weekends",
+      label: "Evenings after work + Fri/Sat",
       week: ALL.map(function (d) {
-        return d === 0 || d === 6 ? { on: true, start: "10:00", end: "17:00", budget: 210 }
+        return d === 5 || d === 6 ? { on: true, start: "10:00", end: "17:00", budget: 210 }
           : { on: true, start: "19:00", end: "22:00", budget: 90 };
       })
     },
@@ -73,11 +75,43 @@ window.PlannerStore = (function () {
     return Array.isArray(v) ? ALL.filter(function (d) { return v.indexOf(d) !== -1; }) : [];
   }
 
-  /** Returns a valid v2 state, migrating v1 data. Throws if `raw` is not a planner state at all. */
+  /** Fills in a task. Every way of creating one (typing, importing, the Add button) goes through here. */
+  function newTask(o) {
+    var t = { id: uid("t") };
+    Object.keys(o).forEach(function (k) { t[k] = o[k]; });
+    return t.guessed === undefined ? cleanTask(t) : Object.assign(cleanTask(t), { guessed: t.guessed });
+  }
+  function cleanTask(q) {
+    var link = str(q.link).trim();
+    return {
+      id: str(q.id), track: str(q.track).trim() || "General", title: str(q.title, "Untitled"), kind: str(q.kind, "task") || "task",
+      min1x: E.parseDuration(q.min1x), note: str(q.note), link: /^https?:\/\//i.test(link) ? link : "",
+      priority: q.priority === "high" || q.priority === "low" ? q.priority : "normal",
+      due: isIso(q.due) ? q.due : "", from: isIso(q.from) ? q.from : ""
+    };
+  }
+
+  /* One step per format change: MIGRATIONS[n] turns a version n state into version n + 1. */
+  var MIGRATIONS = {
+    1: migrateV1,
+    2: function (old) {
+      var s = clone(old);
+      s.version = 3;
+      s.rules = s.rules || {};
+      s.rules.auto = false; // existing plans only move when asked to
+      return s;
+    }
+  };
+
+  /** Returns a valid state of the current version, migrating older ones. Throws if `raw` is not a planner state. */
   function normalize(raw, today) {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.schedule)) throw new Error("Not a planner file");
-    if (raw.version > 2) throw new Error("This plan was saved by a newer version of the app");
-    if (raw.version !== 2) raw = migrateV1(raw, today);
+    var v = raw.version === undefined ? 1 : raw.version;
+    if (v > VERSION) throw new Error("This plan was saved by a newer version of the app. Reload to update");
+    for (; v !== VERSION; v = raw.version) {
+      if (!MIGRATIONS[v]) throw new Error("Unknown plan version");
+      raw = MIGRATIONS[v](raw, today);
+    }
     var r = raw.rules || {}, d = defaultRules(today);
 
     var rules = {
@@ -85,6 +119,11 @@ window.PlannerStore = (function () {
       speed: num(r.speed, 1, 0.1, 5), breakMin: num(r.breakMin, 10, 0, 240),
       minChunk: num(r.minChunk, 25, 5, 480), maxChunk: num(r.maxChunk, 90, 0, 1440),
       mode: r.mode === "balanced" ? "balanced" : "sequential", alertMin: num(r.alertMin, 10, 0, 10080),
+      auto: r.auto !== false, defaultMin: num(r.defaultMin, 30, 5, 1440), minPerPage: num(r.minPerPage, 2, 0.1, 60),
+      weekStart: Math.round(num(r.weekStart, 0, 0, 6)),
+      categories: list(r.categories).filter(function (c) { return str(c.name); }).map(function (c) {
+        return { name: str(c.name), color: Math.round(num(c.color, 0, 0, 7)) };
+      }),
       week: d.week.map(function (dw, i) {
         var w = (Array.isArray(r.week) && r.week[i]) || dw;
         return { on: !!w.on, start: time(w.start, dw.start), end: time(w.end, dw.end), budget: num(w.budget, dw.budget, 0, 1440) };
@@ -105,12 +144,9 @@ window.PlannerStore = (function () {
       var id = str(q.id);
       if (!id || seen["$" + id]) id = uid("t");
       seen["$" + id] = true;
-      return {
-        id: id, track: str(q.track).trim() || "General", title: str(q.title, "Untitled"),
-        min1x: E.parseDuration(q.min1x), note: str(q.note),
-        priority: q.priority === "high" || q.priority === "low" ? q.priority : "normal",
-        due: isIso(q.due) ? q.due : ""
-      };
+      var t = cleanTask(q);
+      t.id = id;
+      return t;
     });
 
     var days = {};
@@ -132,7 +168,7 @@ window.PlannerStore = (function () {
     });
 
     return {
-      version: 2, planId: str(raw.planId) || uid("p"), rev: num(raw.rev, 0, 0, 1e12), updatedAt: num(raw.updatedAt, 0, 0, 1e15),
+      version: VERSION, planId: str(raw.planId) || uid("p"), rev: num(raw.rev, 0, 0, 1e12), updatedAt: num(raw.updatedAt, 0, 0, 1e15),
       notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, rules: rules, queue: queue,
       schedule: Object.keys(days).sort().map(function (k) { return days[k]; })
     };
@@ -229,16 +265,48 @@ window.PlannerStore = (function () {
     return { state: out, changed: !localWins || added, push: localWins || added };
   }
 
-  // --- Quick add: "Write report 1h 30m #work !high due:2027-01-15" ---
-  function parseQuickAdd(text) {
-    var item = { id: uid("t"), track: "General", title: "", min1x: 30, note: "", priority: "normal", due: "" };
+  /** Accepts YYYY-MM-DD, today, tomorrow or a weekday name (the next one). Returns "" if not a date. */
+  function parseDate(text, today) {
+    var s = str(text).trim().toLowerCase();
+    if (isIso(s)) return s;
+    if (s === "today") return today;
+    if (s === "tomorrow") return E.addDays(today, 1);
+    var wd = s.length < 3 ? -1 : ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].findIndex(function (d) { return d.indexOf(s) === 0; });
+    return wd === -1 ? "" : E.addDays(today, (wd - E.isoWeekday(today) + 7) % 7 || 7);
+  }
+
+  /**
+   * "Write report 1h 30m #work !high due:friday from:tomorrow https://…", or "Clean Code 464 pages".
+   * ctx: { rules, today, track, clock }. clock: also read 12:34 as minutes:seconds and 1:02:03 as h:mm:ss.
+   */
+  function parseQuickAdd(text, ctx) {
+    var o = { track: ctx.track || "General", min1x: 0 };
     var s = " " + text + " ";
-    s = s.replace(/\s#([^\s#]+)(?=\s)/, function (_, t) { item.track = t; return " "; });
-    s = s.replace(/\s!(high|low)(?=\s)/i, function (_, p) { item.priority = p.toLowerCase(); return " "; });
-    s = s.replace(/\sdue:(\S+)(?=\s)/i, function (all, d) { if (!isIso(d)) return all; item.due = d; return " "; });
-    s = s.replace(/\s(\d+(?:\.\d+)?h(?:\s*\d+m)?|\d+m(?:in)?)(?=\s)/i, function (_, d) { item.min1x = E.parseDuration(d); return " "; });
-    item.title = s.replace(/\s+/g, " ").trim();
-    return item.title ? item : null;
+    function take(re, fn) {
+      s = s.replace(re, function (all, value) { return fn(value) === false ? all : " "; });
+    }
+    take(/\s(https?:\/\/\S+)(?=\s)/i, function (v) { o.link = v; o.kind = "link"; });
+    take(/\s#([^\s#]+)(?=\s)/, function (v) { o.track = v; });
+    take(/\s!(high|low)(?=\s)/i, function (v) { o.priority = v.toLowerCase(); });
+    ["due", "from"].forEach(function (k) {
+      take(new RegExp("\\s" + k + ":(\\S+)(?=\\s)", "i"), function (v) {
+        var d = parseDate(v, ctx.today);
+        if (!d) return false;
+        o[k] = d;
+      });
+    });
+    take(/\s\(?(\d+)\s*(?:pages|pgs?|pp)\)?(?=\s)/i, function (v) { o.min1x = v * ctx.rules.minPerPage; o.kind = "book"; });
+    if (ctx.clock) take(/\s[(\[]?(\d+(?::\d\d){1,2})[)\]]?(?=\s)/, function (v) {
+      var p = v.split(":").map(Number);
+      o.min1x = p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p[0] + p[1] / 60;
+      if (!o.kind || o.kind === "link") o.kind = "video";
+    });
+    take(/\s\(?(\d+(?:\.\d+)?h(?:\s*\d+m)?|\d+m(?:in)?)\)?(?=\s)/i, function (v) { o.min1x = E.parseDuration(v); });
+    o.title = s.replace(/\s+/g, " ").trim() || (o.link ? o.link.replace(/^https?:\/\//i, "") : "");
+    if (!o.title) return null;
+    if (ctx.clock) o.guessed = !o.min1x;
+    o.min1x = o.min1x || ctx.rules.defaultMin;
+    return newTask(o);
   }
 
   // --- Calendar export (RFC 5545, floating local times) ---
@@ -278,6 +346,6 @@ window.PlannerStore = (function () {
 
   return {
     TEMPLATES: TEMPLATES, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
-    presetBlocks: presetBlocks, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
+    presetBlocks: presetBlocks, newTask: newTask, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
   };
 })();

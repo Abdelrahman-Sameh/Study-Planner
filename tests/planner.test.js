@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 global.window = {};
 require("../frontend/scheduler.js");
 require("../frontend/store.js");
-const E = window.PlannerEngine, S = window.PlannerStore;
+require("../frontend/importer.js");
+const E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter;
 
 const MON = "2027-01-04";
 const rules = (over) => ({ ...S.defaultRules(MON), blocks: [], maxChunk: 0, ...over });
@@ -22,8 +23,8 @@ test("parseDuration", () => {
 test("days off are skipped and exceptions override the week", () => {
   const r = rules({ exceptions: [{ from: MON, to: MON, off: true, days: [], start: "09:00", end: "17:00", budget: 60 }] });
   assert.equal(E.generateSchedule(r, [task("a", 60)], []).days[0].date, "2027-01-05");
-  const fri = E.generateSchedule(rules({ startDate: "2027-01-09" }), [task("a", 60)], []);
-  assert.equal(fri.days[0].date, "2027-01-11"); // Saturday start -> Monday
+  const fri = E.generateSchedule(rules({ startDate: "2027-01-08" }), [task("a", 60)], []);
+  assert.equal(fri.days[0].date, "2027-01-10"); // default week is Sunday to Thursday
 });
 
 test("sessions never overlap busy blocks, including after midnight", () => {
@@ -91,14 +92,18 @@ test("replanning moves missed work to now, keeps pinned slots and comments", () 
   assert.equal(out.find((s) => s.itemId === "a").comment, "remember");
 });
 
-test("reflowDay pushes later slots around blocks but leaves pinned and done ones", () => {
-  const r = rules({ blocks: [{ name: "x", start: "11:00", dur: 60, days: [] }] });
-  const mk = (id, at, over) => ({ id, itemId: id, at, dur: 60, done: false, pinned: false, ...over });
-  const day = { date: MON, slots: [mk("a", 540), mk("b", 610), mk("p", 780, { pinned: true })] };
-  day.slots[0].at = 560;
-  E.reflowDay([day], day, day.slots[0], r);
-  // "b" fits neither before the 11:00 block nor between it and the pinned slot.
-  assert.deepEqual(day.slots.map((s) => [s.id, s.at]), [["a", 560], ["p", 780], ["b", 850]]);
+test("a postponed task waits for its date while others go ahead", () => {
+  const q = [task("a", 60, { from: "2027-01-06", priority: "high" }), task("b", 60)];
+  assert.deepEqual(slots(E.generateSchedule(rules(), q, []).days).map((s) => [s.itemId, s.date]), [["b", MON], ["a", "2027-01-06"]]);
+  const later = E.generateSchedule(rules(), [task("a", 60, { from: "2027-06-01" })], []);
+  assert.deepEqual([later.days[0].date, later.unscheduled.length], ["2027-06-01", 0]);
+});
+
+test("shortening a pinned session plans the difference elsewhere", () => {
+  const q = [task("a", 60)];
+  const days = E.generateSchedule(rules(), q, []).days;
+  Object.assign(days[0].slots[0], { pinned: true, dur: 20, credit: 20 });
+  assert.equal(total(slots(E.generateSchedule(rules(), q, days).days)), 60);
 });
 
 test("late tasks are reported", () => {
@@ -130,7 +135,7 @@ test("merge: offline edits are pushed, and joining another plan never overwrites
 
 test("normalize repairs bad data and rejects foreign files", () => {
   assert.throws(() => S.normalize({ hello: 1 }, MON));
-  assert.throws(() => S.normalize({ version: 3, schedule: [] }, MON));
+  assert.throws(() => S.normalize({ version: 99, schedule: [] }, MON));
   const n = S.normalize({ version: 2, rules: { speed: "x", week: [null], startDate: "2027-99-99" }, queue: [{ id: 1, min1x: "1h" }, { id: 1 }, null], schedule: [{ date: "bad" }] }, MON);
   assert.equal(n.rules.speed, 1);
   assert.equal(n.rules.startDate, MON);
@@ -158,11 +163,44 @@ test("v1 plans migrate with progress, rules and manual sprints", () => {
   assert.deepEqual(S.normalize(v1, MON).schedule, n.schedule);
 });
 
+test("version 2 plans migrate and keep their settings", () => {
+  const n = S.normalize({ version: 2, planId: "k", rev: 4, rules: { name: "Mine" }, queue: [{ id: "a", title: "A", min1x: 60 }], schedule: [] }, MON);
+  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [3, "k", 4, "Mine", false, "task", ""]);
+});
+
+const ctx = (over) => ({ rules: S.defaultRules(MON), today: MON, ...over });
 test("quick add", () => {
-  const q = S.parseQuickAdd("Write report 1h 30m #work !high due:2027-01-15");
-  assert.deepEqual([q.title, q.min1x, q.track, q.priority, q.due], ["Write report", 90, "work", "high", "2027-01-15"]);
-  assert.equal(S.parseQuickAdd("Read chapter 5").title, "Read chapter 5");
-  assert.equal(S.parseQuickAdd("  #x "), null);
+  const q = S.parseQuickAdd("Write report 1h 30m #work !high due:2027-01-15 from:tomorrow https://x.io/a", ctx());
+  assert.deepEqual([q.title, q.min1x, q.track, q.priority, q.due, q.from, q.link], ["Write report", 90, "work", "high", "2027-01-15", "2027-01-05", "https://x.io/a"]);
+  assert.equal(S.parseQuickAdd("Read chapter 5", ctx()).title, "Read chapter 5");
+  assert.equal(S.parseQuickAdd("Call mum due:thu", ctx()).due, "2027-01-07");
+  const b = S.parseQuickAdd("Clean Code 464 pages", ctx());
+  assert.deepEqual([b.title, b.min1x, b.kind], ["Clean Code", 928, "book"]);
+  assert.equal(S.parseQuickAdd("  #x ", ctx()), null);
+  assert.equal(S.newTask({ title: "x", link: "javascript:alert(1)" }).link, "");
+});
+
+test("import: pasted list", () => {
+  const out = I.textToTasks("Networking:\n- Lesson 1 (12:34)\n* [ ] Lesson 2 1:02:03\n# Books\nSICP 100 pages\nNo length", S.defaultRules(MON), MON);
+  assert.deepEqual(out.map((t) => [t.track, t.title, t.min1x, t.kind, t.guessed]), [
+    ["Networking", "Lesson 1", 13, "video", false], ["Networking", "Lesson 2", 62, "video", false],
+    ["Books", "SICP", 200, "book", false], ["Books", "No length", 30, "task", true]]);
+});
+
+test("import: csv", () => {
+  const out = I.textToTasks('Title,Category,Length,Due,Type\n"One, two",Work,1h 30m,2027-02-01,video\n,x,1h,,\nThree,,,,', S.defaultRules(MON), MON);
+  assert.deepEqual(out.map((t) => [t.title, t.track, t.min1x, t.due, t.kind, t.guessed]), [
+    ["One, two", "Work", 90, "2027-02-01", "video", false], ["Three", "Imported", 30, "", "task", true]]);
+});
+
+test("import: files by file or by folder", () => {
+  const files = [["C/1 Intro/a_b.mp4", "video", 10.4], ["C/1 Intro/c.mp4", "video", 20], ["C/2/d.pdf", "book", 0]].map(([path, kind, mins]) => ({ path, kind, mins }));
+  const r = S.defaultRules(MON);
+  assert.deepEqual(I.filesToTasks(files, "file", r).map((t) => [t.track, t.title, t.min1x, t.guessed]), [
+    ["C", "1 Intro / a b", 10, false], ["C", "1 Intro / c", 20, false], ["C", "2 / d", 30, true]]);
+  assert.deepEqual(I.filesToTasks(files, "folder", r).map((t) => [t.title, t.min1x, t.note]), [["1 Intro", 30, "2 files"], ["2", 30, "1 file"]]);
+  assert.equal(I.countPdfPages("<< /Type /Pages /Kids [1 0 R] /Count 12 >> << /Type /Page >>"), 12);
+  assert.equal(I.kindOf("x/y.MKV"), "video");
 });
 
 test("ics escapes text, folds lines and rolls over midnight", () => {

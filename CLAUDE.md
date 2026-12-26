@@ -23,31 +23,35 @@ There is no linter. Tests load the browser scripts by setting `global.window = {
 
 Scripts load in this order, each an IIFE in ES5 style:
 
-1. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`, `reflowDay`. Pure.
+1. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`. Pure.
 2. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and v1 migration), sync `merge`, quick-add parsing, `.ics`. Pure.
-3. `frontend/app.js`: the `state` object, rendering, localStorage, Firestore. Exposes nothing.
+3. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`. Only file measuring touches the browser.
+4. `frontend/calendar.js` → `window.PlannerCalendar`: week view with drag and resize. Reports through callbacks and never changes state.
+5. `frontend/app.js`: the `state` object, rendering, dialogs, localStorage, Firestore. Exposes nothing.
 
 Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-tab`. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
 New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
-### State (version 2)
+### State (version 3)
 
-`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, queue, schedule }`, stored under `study_planner_app_v2`.
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, queue, schedule }`, stored under `study_planner_app_v2` (the key name is not the format version).
 
 - `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
 - Slot times are `at` + `dur` in minutes from the day's midnight. `at` can exceed 1440 for sessions after midnight that belong to the previous day's window.
 - `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
-- All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped.
+- All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
+- For a format change, raise `VERSION` and add a step to `MIGRATIONS` in `store.js`. Older app versions refuse newer data, and sync stops rather than overwrite it.
 
-To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which marks the schedule outdated, and `undoable()` for anything that removes or replans. Set `slot.mt` via `touch()` when changing `done` or `comment`.
+To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which replans at once or, when `rules.auto` is off, sets `dirty`. Use `undoable()` for anything that removes or replans (inside it, `inputsEdited()` replaces `inputsChanged()`). Set `slot.mt` via `touch()` when changing `done` or `comment`.
 
 ### Scheduling
 
 - `generateSchedule` keeps `done` and `pinned` slots exactly in place, subtracts their credit, and lays out the rest from now. Work with no free time within three years is returned in `unscheduled`, not dropped.
 - For each date, `dayPlan` takes the first matching exception, else the weekday. Busy time includes blocks and slots of the neighbouring days, because windows can cross midnight.
 - Task order: priority, due date, list order. `balanced` mode gives each category its own lane and picks the one with the least time so far.
-- Manually moved slots become `pinned`, otherwise the next replan would undo the move.
+- A manual move pins the slot and replans everything else (`moveSlot`). Changing its length also changes its `credit`, so the difference is planned elsewhere; finishing early keeps the credit.
+- `task.from` means "not before" and is how postponing works.
 
 ### Sync
 

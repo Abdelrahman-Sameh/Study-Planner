@@ -9,6 +9,9 @@ Open it at `https://abdelrahman-sameh.github.io/Study-Planner/`, or run it local
 - **Automatic scheduling:** each task gets the next free time, split into sessions where needed, with breaks between them.
 - **Your availability:** hours and a planned amount per weekday, holidays and exceptions, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
+- **Week calendar:** drag a session to move it, drag its lower edge to change its length, tap to edit. The rest rearranges around it.
+- **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
+- **Last-minute changes:** "Something came up", "I have extra time", "Not today" and "Finished now".
 - **Rescheduling:** missed sessions move to your next free time in one click. Finished and pinned sessions stay where they are.
 - **Fixed events:** the schedule is planned around them.
 - **Calendar export** (`.ics`), JSON backup, printing, and undo.
@@ -19,18 +22,27 @@ Open it at `https://abdelrahman-sameh.github.io/Study-Planner/`, or run it local
 Add tasks on **Today** by typing them:
 
 ```text
-Write report 1h 30m #work !high due:2027-01-15
+Write report 1h 30m #work !high due:thursday from:tomorrow
+Clean Code 464 pages #books
 ```
 
 Only the name is required. The default length is 30 minutes. Durations also accept `90m`, `1.5h` and, in the Planner tab, `1:30`.
 
-Set weekly hours, busy times and rules in **Planner**, then press **Update schedule**. Moving a session by hand pins it, so later updates leave it alone.
+Set weekly hours (Sunday to Thursday by default), busy times, categories and rules in **Planner**. The schedule updates as you go; plans from an earlier version keep the manual **Update schedule** button until you switch that on under Planning rules. Moving a session by hand pins it, so later updates leave it alone.
+
+### Adding many tasks at once
+
+Use **Planner → Add many at once**. Files are only measured on your device, never uploaded.
+
+- **Folders and files:** the top folder becomes the category. Video and audio lengths are read automatically, and PDFs count pages × minutes per page. Lengths that cannot be read (for example some `.mkv` and compressed PDF files) are highlighted for you to correct.
+- **Pasted list:** one task per line. `Heading:` or `# Heading` sets the category, and `12:34` means minutes:seconds.
+- **CSV:** needs a `title` column. Optional: `category`, `length`, `pages`, `due`, `from`, `priority`, `type`, `link`, `note`.
 
 [`examples/study-plan.json`](examples/study-plan.json) is a complete plan (80 tasks: Rust, Design Patterns, QNX, CCNA, with prayer times). Load it with **Data → Import backup**.
 
-### Upgrading from the first version
+### Upgrading from an earlier version
 
-Your saved plan is converted automatically the first time you open the new version, including progress, comments, rules and prayer times. The old data stays untouched in the browser under `study_planner_app_v1`. If you sync, reload the app on **every** device before editing: the old version cannot read the new format.
+Your saved plan is converted automatically the first time you open the new version, including progress, comments, rules and prayer times. The old data stays untouched in the browser under `study_planner_app_v1`. If you sync, reload the app on **every** device before editing: older versions cannot read the new format.
 
 ## Run locally
 
