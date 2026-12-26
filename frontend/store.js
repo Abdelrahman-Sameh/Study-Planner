@@ -293,17 +293,18 @@ window.PlannerStore = (function () {
     return out;
   }
 
+  /** True for a plan nobody has put anything into yet. */
+  function isBlank(state) { return !state.queue.length && !state.schedule.length && !state.stories.length && !state.notes; }
+
   // --- Sync ---
   function isNewer(a, b) { return a.rev !== b.rev ? a.rev > b.rev : a.updatedAt > b.updatedAt; }
 
   /**
-   * Combines two normalized states. The newer one (rev, then updatedAt) supplies the plan;
+   * Combines two normalized states of the same plan. The newer one (rev, then updatedAt) supplies the plan;
    * for each slot's done/comment, and for the notes, the most recent edit wins on its own.
-   * Different planIds are unrelated plans, so the cloud copy is taken as it is.
    * Returns { state, changed: local must update, push: cloud must update }.
    */
   function merge(local, remote, now) {
-    if (local.planId !== remote.planId) return { state: clone(remote), changed: true, push: false };
     if (local.rev === remote.rev && local.updatedAt === remote.updatedAt) return { state: local, changed: false, push: false };
     var localWins = isNewer(local, remote);
     var out = clone(localWins ? local : remote), other = localWins ? remote : local;
@@ -387,7 +388,7 @@ window.PlannerStore = (function () {
     state.schedule.forEach(function (d) {
       d.slots.forEach(function (s) {
         if (s.done) return;
-        lines.push("BEGIN:VEVENT", "UID:" + icsText(s.id) + "@timeplanner", "DTSTAMP:" + utc,
+        lines.push("BEGIN:VEVENT", "UID:" + icsText(s.id + "-" + state.planId) + "@timeplanner", "DTSTAMP:" + utc,
           "DTSTART:" + stamp(d.date, s.at), "DTEND:" + stamp(d.date, s.at + s.dur),
           "SUMMARY:" + icsText(s.title), "CATEGORIES:" + icsText(s.track));
         var desc = [s.note, s.comment].filter(Boolean).join("\n");
@@ -401,6 +402,6 @@ window.PlannerStore = (function () {
 
   return {
     TEMPLATES: TEMPLATES, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
-    presetBlocks: presetBlocks, newTask: newTask, planQueue: planQueue, storyProgress: storyProgress, splitEvenly: splitEvenly, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
+    presetBlocks: presetBlocks, newTask: newTask, isBlank: isBlank, planQueue: planQueue, storyProgress: storyProgress, splitEvenly: splitEvenly, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
   };
 })();

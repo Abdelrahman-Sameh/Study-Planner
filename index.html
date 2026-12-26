@@ -17,7 +17,7 @@
 
 <header class="topbar">
   <div class="topbar-inner">
-    <h1>Time Planner</h1>
+    <h1><button id="planButton" class="plan-button" data-action="plans" title="Switch or manage plans"></button></h1>
     <span id="syncPill" class="badge badge-info">On this device</span>
     <button class="btn btn-sm no-print" id="themeBtn" data-action="theme">Light</button>
   </div>
@@ -164,15 +164,15 @@
         <label class="check">Calendar reminder <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
       </div>
       <div class="row">
-        <button class="btn" data-action="exportJson">Export backup (.json)</button>
-        <button class="btn" data-action="importJson">Import backup</button>
+        <button class="btn" data-action="exportJson">Export this plan (.json)</button>
+        <button class="btn" data-action="importJson">Import a plan or backup</button>
         <button class="btn" data-action="print">Print</button>
         <input type="file" id="importFile" accept=".json,application/json" hidden />
       </div>
     </div>
     <div class="card">
       <h2>Sync between devices (optional)</h2>
-      <p class="muted">Everything works without this. To sync, use your own Firebase project and the same room ID on each device. Setup steps are in the README.</p>
+      <p class="muted">Everything works without this. All your plans are synced. To sync, use your own Firebase project and the same room ID on each device. Setup steps are in the README.</p>
       <label class="field"><span>Room ID</span><input type="text" id="syncRoomInput" placeholder="something hard to guess" /></label>
       <label class="field"><span>Firebase config (JSON)</span>
         <textarea id="firebaseCfgInput" class="mono" placeholder='{"apiKey":"...","authDomain":"my-app.firebaseapp.com","projectId":"my-app"}'></textarea></label>
@@ -212,6 +212,32 @@
       <button class="btn" value="postpone" id="slotPostpone" formnovalidate>Not today</button>
       <button class="btn btn-danger" value="remove" id="slotRemove" formnovalidate>Remove</button>
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="plansDialog">
+  <h2>Your plans</h2>
+  <p class="muted">Each plan keeps its own tasks, hours, schedule and progress. Plans don't look at each other, so follow one at a time, or put goals you want to mix into one plan as stories.</p>
+  <div id="planList"></div>
+  <form id="planForm">
+    <div class="row"><input type="text" id="planName" class="grow" aria-label="New plan name" placeholder="New plan name" required /><button class="btn btn-primary">Create</button></div>
+    <label class="check"><input type="checkbox" id="planCopy" checked /> Use the same hours, busy times and rules as the open plan</label>
+  </form>
+  <div class="row dialog-actions">
+    <button class="btn" data-action="importJson">Import a plan</button>
+    <button class="btn" data-action="closePlans">Close</button>
+  </div>
+</dialog>
+
+<dialog id="importPlanDialog">
+  <form id="importPlanForm" method="dialog">
+    <h2 id="importPlanHeading"></h2>
+    <p id="importPlanNote" class="muted"></p>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="add">Add as a new plan</button>
+      <button class="btn btn-danger" value="replace">Replace the open plan</button>
+      <button class="btn" value="cancel">Cancel</button>
     </div>
   </form>
 </dialog>
@@ -263,6 +289,7 @@
 
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>
+<script src="frontend/library.js"></script>
 <script src="frontend/importer.js"></script>
 <script src="frontend/calendar.js"></script>
 <script src="frontend/app.js"></script>

@@ -224,3 +224,12 @@ dialog .grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .story-body { padding: 8px 0 0 12px; }
 .story-note { white-space: pre-wrap; overflow-wrap: anywhere; }
 textarea.short { min-height: 56px; }
+
+/* Plans */
+.topbar h1 { min-width: 0; }
+.plan-button { max-width: 100%; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-button::after { content: " ▾"; color: var(--accent); }
+.topbar .badge, .topbar .btn { flex: none; }
+.plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding: 10px 0; }
+.plan-row div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+#planForm { border-top: 1px solid var(--border); padding-top: 14px; }

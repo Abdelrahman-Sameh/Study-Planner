@@ -27,7 +27,8 @@ Scripts load in this order, each an IIFE in ES5 style:
 2. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and v1 migration), sync `merge`, quick-add parsing, `.ics`. Pure.
 3. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`. Only file measuring touches the browser.
 4. `frontend/calendar.js` → `window.PlannerCalendar`: week view with drag and resize. Reports through callbacks and never changes state.
-5. `frontend/app.js`: the `state` object, rendering, dialogs, localStorage, Firestore. Exposes nothing.
+5. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, and `diff` for syncing that set. Takes the storage as an argument, so it is testable.
+6. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, Firestore. Exposes nothing.
 
 Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-tab`. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
@@ -35,7 +36,7 @@ New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
 ### State (version 4)
 
-`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, stories, queue, schedule }`, stored under `study_planner_app_v2` (the key name is not the format version).
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
 
 - `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
 - A story is only a grouping: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.
@@ -56,8 +57,10 @@ To change state: mutate it, then `changed()` (save and render). Use `inputsChang
 
 ### Sync
 
-One Firestore document per room (`timetables/{room}`) holds the whole state. The Firebase SDK is loaded from the CDN only when connecting.
+In the Firestore collection `timetables`, `ROOM~index` lists the plans and `ROOM~p~<planId>` holds one plan each; the document `ROOM` is from single-plan versions and is only read. The Firebase SDK is loaded from the CDN only when connecting. Only the open plan has a live listener; the others are merged on connect and when the index changes.
 
 - `merge` takes the plan from the newer side (`rev`, then `updatedAt`), then overlays each slot's `done`/`comment` and the notes by their own newest timestamp. It only pushes back when it added something, which prevents ping-pong between devices.
-- `planId` identifies the lineage. If it differs, the cloud plan wins, so a new device cannot overwrite a room. Migrated v1 plans all share the id `"v1"`.
+- Plans are matched by `planId`; different ids are different plans and never merge. Migrated v1 plans all share the id `"v1"`, so two devices that migrated the same plan do merge.
+- Deleted plans stay in the index as markers, and `diff` lets the newest add or delete win. A plan edited after it was deleted elsewhere is kept.
+- A plan still blank when the device joins a room is dropped in favour of the cloud's plans.
 - Firestore's own cache is deliberately unused: localStorage is the offline copy. The flush/wake listeners work around iOS Safari suspending background tabs.

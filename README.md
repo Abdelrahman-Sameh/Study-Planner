@@ -9,6 +9,7 @@ Open it at `https://abdelrahman-sameh.github.io/Study-Planner/`, or run it local
 - **Automatic scheduling:** each task gets the next free time, split into sessions where needed, with breaks between them.
 - **Your availability:** hours and a planned amount per weekday, holidays and exceptions, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
+- **Several plans:** keep old, current and future plans side by side, each with its own hours, schedule and progress.
 - **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Week calendar:** drag a session to move it, drag its lower edge to change its length, tap to edit. The rest rearranges around it.
 - **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
@@ -30,6 +31,10 @@ Clean Code 464 pages #books
 Only the name is required. The default length is 30 minutes. Durations also accept `90m`, `1.5h` and, in the Planner tab, `1:30`.
 
 Set weekly hours (Sunday to Thursday by default), busy times, categories and rules in **Planner**. The schedule updates as you go; plans from an earlier version keep the manual **Update schedule** button until you switch that on under Planning rules. Moving a session by hand pins it, so later updates leave it alone.
+
+### Keeping several plans
+
+Tap the plan name at the top to create, open, duplicate or delete plans. Importing asks whether to add the file as a new plan or replace the open one. Plans do not avoid each other's sessions: follow one at a time, and use stories to mix several goals in one plan.
 
 ### Splitting a big story into steps
 
@@ -54,11 +59,11 @@ Use **Planner → Add many at once**. Files are only measured on your device, ne
 - **Pasted list:** one task per line. `Heading:` or `# Heading` sets the category, and `12:34` means minutes:seconds.
 - **CSV:** needs a `title` column. Optional: `category`, `length`, `pages`, `due`, `from`, `priority`, `type`, `link`, `note`.
 
-[`examples/study-plan.json`](examples/study-plan.json) is a complete plan (80 tasks: Rust, Design Patterns, QNX, CCNA, with prayer times). Load it with **Data → Import backup**.
+[`examples/study-plan.json`](examples/study-plan.json) is a complete plan (80 tasks: Rust, Design Patterns, QNX, CCNA, with prayer times). Load it with **Data → Import a plan or backup**.
 
 ### Upgrading from an earlier version
 
-Your saved plan is converted automatically the first time you open the new version, including progress, comments, rules and prayer times. The old data stays untouched in the browser under `study_planner_app_v1`. If you sync, reload the app on **every** device before editing: older versions cannot read the new format.
+Your saved plan is converted automatically the first time you open the new version, including progress, comments, rules and prayer times. It becomes your first plan, and the old data stays untouched in the browser. If you sync, reload the app on **every** device before editing: older versions cannot read the new format.
 
 ## Run locally
 
@@ -86,6 +91,6 @@ Firebase's free Spark plan is enough for this and has no time limit. The 30-day 
    These rules do not expire. Anyone who knows your project and room ID can still read and change the plan. Use a room ID that is hard to guess, or add Firebase Auth.
 3. In **Data**, paste the web app config as JSON (double quotes around keys, no trailing comma), enter the same room ID on each device, and press **Connect**.
 
-If a device already has a different plan when it joins a room, it switches to the room's plan and offers Undo.
+All plans are synced. A device that joins a room keeps its own plans and gets the others. Deleting a plan removes it from every device, but its cloud copy stays in Firestore until you delete it in the console.
 
 If it does not connect: check that the database was created (not just the project), that test-mode rules have not expired after 30 days, that you opened the app over `https://` or `localhost` rather than `file://`, and that no ad blocker or VPN blocks `firestore.googleapis.com`.

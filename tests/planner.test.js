@@ -4,7 +4,8 @@ global.window = {};
 require("../frontend/scheduler.js");
 require("../frontend/store.js");
 require("../frontend/importer.js");
-const E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter;
+require("../frontend/library.js");
+const E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary;
 
 const MON = "2027-01-04";
 const rules = (over) => ({ ...S.defaultRules(MON), blocks: [], maxChunk: 0, ...over });
@@ -126,11 +127,44 @@ test("merge: newest edit per slot wins, so unchecking sticks, and both sides con
   assert.equal(back.push, false);
 });
 
-test("merge: offline edits are pushed, and joining another plan never overwrites it", () => {
+test("merge: offline edits are pushed", () => {
   const remote = stateWith({ rev: 3, updatedAt: 3 });
   assert.equal(S.merge(stateWith({ rev: 5, updatedAt: 5 }), remote, 9).push, true);
-  const joined = S.merge(stateWith({ planId: "other", rev: 50 }), remote, 9);
-  assert.deepEqual([joined.state.planId, joined.push], ["p", false]);
+});
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => void m.set(k, String(v)), removeItem: (k) => void m.delete(k), m };
+};
+const named = (planId, name) => stateWith({ planId, rules: { ...rules(), name } });
+
+test("library: plans are stored side by side", () => {
+  const lib = L.create(memory());
+  lib.write(named("a", "Old"));
+  lib.write(named("b", "New"));
+  lib.setCurrent("b");
+  lib.write(named("a", "Renamed"));
+  assert.deepEqual(lib.list(), [{ id: "a", name: "Renamed" }, { id: "b", name: "New" }]);
+  assert.deepEqual([lib.index().current, lib.read("a").rules.name, lib.read("b").rules.name], ["b", "Renamed", "New"]);
+  lib.remove("a");
+  assert.deepEqual([lib.list().length, lib.read("a"), lib.index().plans.a.deleted], [1, null, true]);
+  lib.write(named("a", "Back"));
+  assert.equal(lib.list().length, 2);
+});
+
+test("library: a full storage does not leave a broken entry", () => {
+  const st = memory(), lib = L.create(st), set = st.setItem;
+  st.setItem = (k, v) => { if (k.includes("plan_")) throw new Error("full"); set(k, v); };
+  assert.throws(() => lib.write(named("a", "A")));
+  assert.equal(lib.list().length, 0);
+});
+
+test("library: comparing with the cloud, the newest add or delete wins", () => {
+  const on = (mt) => ({ mt }), off = (mt) => ({ mt, deleted: true });
+  assert.deepEqual(L.diff(
+    { same: on(1), mine: on(1), goneThere: on(1), goneHere: off(5), restored: on(9), gone: off(1) },
+    { same: on(1), theirs: on(1), goneThere: off(5), goneHere: on(1), restored: off(5), gone: off(1), never: off(1) }),
+  { fetch: ["theirs"], remove: ["goneThere"], announce: ["goneHere", "restored", "mine"] });
 });
 
 test("normalize repairs bad data and rejects foreign files", () => {

@@ -1,8 +1,8 @@
 /* UI, persistence and optional Firestore sync. Planning logic lives in scheduler.js / store.js. */
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar;
-  var STORAGE_KEY = "study_planner_app_v2"; // the format version is inside the data
-  var V1_STORAGE_KEY = "study_planner_app_v1"; // read once to migrate, never written
+  var L = window.PlannerLibrary, lib = L.create(localStorage);
+  var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
   var SYNC_CFG_KEY = "study_planner_firebase_v1";
   var THEME_KEY = "study_planner_theme";
   var VIEW_KEY = "study_planner_view";
@@ -44,31 +44,34 @@
   function range(slot) { return E.fmtTime(slot.at) + "–" + E.fmtTime(slot.at + slot.dur); }
 
   // --- State ---
+  function readPlan(id) {
+    var raw = lib.read(id);
+    return raw && S.normalize(raw, todayISO());
+  }
   function loadState() {
-    var today = todayISO();
-    var keys = [STORAGE_KEY, V1_STORAGE_KEY];
-    for (var i = 0; i < keys.length; i++) {
-      var raw = null;
-      try {
-        raw = localStorage.getItem(keys[i]);
-        if (raw) return S.normalize(JSON.parse(raw), today);
-      } catch (e) {
-        console.error("Could not read saved plan from " + keys[i], e);
-        // Keep unreadable data instead of letting the next save overwrite it.
-        try { if (raw) localStorage.setItem(keys[i] + "_unreadable", raw); } catch (e2) {}
-      }
+    var plans = lib.list(), current = lib.index().current;
+    var ids = [current].concat(plans.map(function (p) { return p.id; })).filter(Boolean);
+    for (var i = 0; i < ids.length; i++) {
+      // A plan that cannot be read stays stored untouched; the next one is opened instead.
+      try { var s = readPlan(ids[i]); if (s) return s; } catch (e) { console.error("Could not read plan " + ids[i], e); }
     }
-    return S.emptyState(today);
+    for (var k = 0; k < OLD_KEYS.length && !ids.length; k++) {
+      try {
+        var raw = localStorage.getItem(OLD_KEYS[k]);
+        if (raw) return S.normalize(JSON.parse(raw), todayISO());
+      } catch (e) { console.error("Could not read the old plan in " + OLD_KEYS[k], e); }
+    }
+    return S.emptyState(todayISO());
   }
 
   var state = loadState();
   var openDays = {}, openTasks = {}, openStories = {};
   var calStart = "", view = "week";
   var unscheduled = [];
-  var syncDocRef = null, syncUnsub = null, pushTimer = null;
+  var cloud = null, pushTimer = null;
 
   function persist() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    try { lib.write(state); lib.setCurrent(state.planId); }
     catch (e) { toast("Could not save on this device: storage is full or blocked"); }
   }
   /** Call after every local change to `state`. */
@@ -76,7 +79,7 @@
     state.rev += 1;
     state.updatedAt = Date.now();
     persist();
-    if (syncDocRef) {
+    if (cloud && cloud.ready) {
       setSyncUI("Syncing…", "badge-warn");
       clearTimeout(pushTimer);
       pushTimer = setTimeout(push, 400);
@@ -103,6 +106,7 @@
     fn();
     changed();
     toast(message, function () {
+      if (before.planId !== state.planId) return;
       before.rev = state.rev;
       state = before;
       unscheduled = [];
@@ -868,7 +872,89 @@
     I.fromDrop(e.dataTransfer).then(importFiles);
   });
 
-  function renderTitle() { document.title = state.rules.name + " · Time Planner"; }
+  function renderTitle() {
+    document.title = state.rules.name + " · Time Planner";
+    $("planButton").textContent = state.rules.name;
+  }
+
+  // --- Plans ---
+  function showPlan(next) {
+    flush();
+    $("toast").classList.remove("show"); // an Undo belongs to the plan it was made in
+    state = next;
+    unscheduled = [];
+    openDays = {}; openTasks = {}; openStories = {}; calStart = "";
+    persist();
+    renderAll();
+    renderPlanner();
+    $("generalNotes").value = state.notes;
+    if (cloud && cloud.ready) listenPlan();
+  }
+  function openPlan(id) {
+    try {
+      var next = readPlan(id);
+      if (!next) throw new Error("its data is missing");
+      showPlan(next);
+      return true;
+    } catch (err) { toast("Could not open that plan: " + err.message); return false; }
+  }
+  /** Adds a plan and opens it. */
+  function addPlan(next, message) {
+    next.planId = S.uid("p");
+    next.rev = 1;
+    next.updatedAt = Date.now();
+    flush();
+    try { lib.write(next); } catch (e) { return toast("Could not save the plan: storage on this device is full"); }
+    showPlan(next);
+    announce([next.planId]);
+    toast(message);
+  }
+  function deletePlan(id) {
+    var name = lib.index().plans[id].name, raw = lib.read(id), wasOpen = id === state.planId;
+    if (wasOpen) {
+      var other = lib.list().find(function (p) { return p.id !== id; });
+      if (!other || !openPlan(other.id)) showPlan(S.emptyState(todayISO()));
+    }
+    lib.remove(id);
+    announce([id]);
+    renderPlans();
+    toast("Deleted “" + name + "”", function () {
+      lib.write(raw);
+      announce([id]);
+      if (wasOpen) openPlan(id);
+      renderPlans();
+    });
+  }
+  function renderPlans() {
+    fill("planList", lib.list().map(function (p) {
+      var open = p.id === state.planId, info = "This plan could not be read";
+      try {
+        var s = open ? state : readPlan(p.id), total = 0, done = 0, finish = "";
+        s.schedule.forEach(function (d) { d.slots.forEach(function (x) { if (x.itemId) { total++; if (x.done) done++; else finish = d.date; } }); });
+        info = !total ? "Nothing scheduled yet" : done === total ? "Finished, " + total + " sessions" : done + "/" + total + " sessions done, finishes " + prettyDate(finish);
+      } catch (e) {}
+      return el("div", { class: "plan-row" },
+        el("div", {}, el("strong", {}, p.name), el("div", { class: "muted" }, info)),
+        open ? el("span", { class: "badge badge-ok" }, "Current") : el("button", { class: "btn btn-sm btn-primary", "aria-label": "Open " + p.name, onclick: function () { if (openPlan(p.id)) $("plansDialog").close(); } }, "Open"),
+        el("button", { class: "btn btn-sm", "aria-label": "Duplicate " + p.name, onclick: function () {
+          var copy = open ? S.clone(state) : readPlan(p.id);
+          copy.rules.name += " (copy)";
+          addPlan(copy, "Plan duplicated");
+          renderPlans();
+        } }, "Duplicate"),
+        el("button", { class: "btn btn-sm btn-danger", "aria-label": "Delete " + p.name, onclick: function () { deletePlan(p.id); } }, "Delete"));
+    }));
+  }
+  $("planForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var next = S.emptyState(todayISO());
+    if ($("planCopy").checked) next.rules = Object.assign(S.clone(state.rules), { startDate: todayISO(), categories: [], auto: true });
+    next.rules.name = $("planName").value.trim() || "New plan";
+    addPlan(next, "Created “" + next.rules.name + "”");
+    $("planName").value = "";
+    $("plansDialog").close();
+  });
+
   function renderAll() {
     var focus = document.activeElement;
     renderTitle();
@@ -933,8 +1019,10 @@
       });
     },
     ics: function () { download("time-planner.ics", "text/calendar;charset=utf-8", S.toICS(state, new Date())); },
-    exportJson: function () { download("time-planner-backup.json", "application/json", JSON.stringify(state, null, 2)); },
+    exportJson: function () { download(state.rules.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") + "-plan.json", "application/json", JSON.stringify(state, null, 2)); },
     importJson: function () { $("importFile").click(); },
+    plans: function () { renderPlans(); $("plansDialog").showModal(); },
+    closePlans: function () { $("plansDialog").close(); },
     print: function () { setView("list"); actions.expand(); switchTab("schedule"); window.print(); },
     connect: connectSync, pushNow: forcePush, pullNow: forcePull, disconnect: disconnectSync
   };
@@ -991,15 +1079,26 @@
     e.target.value = "";
     if (!file) return;
     file.text().then(function (text) {
-      var next = S.normalize(JSON.parse(text), todayISO());
-      undoable("Plan imported", function () {
-        next.planId = state.planId; next.rev = state.rev;
-        state = next; unscheduled = [];
-      });
+      importing = S.normalize(JSON.parse(text), todayISO());
+      $("importPlanHeading").textContent = "Import “" + importing.rules.name + "”";
+      $("importPlanNote").textContent = importing.queue.length + " tasks. Adding it keeps your other plans as they are. Replacing swaps the content of “" + state.rules.name + "”.";
+      $("plansDialog").close();
+      $("importPlanDialog").showModal();
     }).catch(function (err) { toast("Could not import: " + err.message); });
   });
+  var importing = null;
+  $("importPlanForm").addEventListener("submit", function (e) {
+    var action = e.submitter ? e.submitter.value : "add", next = importing;
+    if (action === "add") addPlan(next, "Added “" + next.rules.name + "”. Your other plans are unchanged");
+    if (action === "replace") undoable("Plan replaced", function () {
+      next.planId = state.planId; next.rev = state.rev;
+      state = next; unscheduled = [];
+    });
+  });
 
-  // --- Optional Firestore sync: one document per room holding the whole state ---
+  // --- Optional Firestore sync ---
+  // In the collection "timetables": ROOM~index lists the plans, ROOM~p~ID holds one plan each.
+  // The document named just ROOM is from single-plan versions: read once, never written.
   var SDK = "https://www.gstatic.com/firebasejs/10.12.5/firebase-";
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
@@ -1021,38 +1120,95 @@
   }
   function synced() { setSyncUI("Synced", "badge-ok", "Synced revision " + state.rev + " at " + new Date().toLocaleTimeString()); }
 
+  function planRef(id) { return cloud.col.doc(cloud.room + "~p~" + encodeURIComponent(id)); }
+  function indexRef() { return cloud.col.doc(cloud.room + "~index"); }
+
   function push() {
     clearTimeout(pushTimer);
     pushTimer = null;
-    if (!syncDocRef) return Promise.resolve();
-    return syncDocRef.set(S.clone(state)).then(synced).catch(syncError("Push failed"));
+    if (!cloud) return Promise.resolve();
+    return planRef(state.planId).set(S.clone(state)).then(synced).catch(syncError("Push failed"));
   }
+  /** Merges a plan from the cloud into this device's copy, whether it is open or not. */
   function receive(data) {
     var remote;
     try { remote = S.normalize(data, todayISO()); } catch (err) {
       stopSync(); // never push over data this version cannot read
       return syncError("Sync stopped")(err);
     }
-    var result = S.merge(state, remote, Date.now());
-    if (result.changed) {
-      if (remote.planId !== state.planId && (state.queue.length || state.schedule.length)) {
-        // Joining a room with a different plan: keep this device's plan recoverable.
-        var mine = state;
-        toast("Switched to the plan in this room", function () { mine.rev = state.rev; mine.planId = state.planId; state = mine; changed(); });
-      }
+    var open = remote.planId === state.planId, local = open ? state : readPlan(remote.planId);
+    var result = local ? S.merge(local, remote, Date.now()) : { state: remote, changed: true, push: false };
+    if (result.changed && open) {
       state = result.state;
       unscheduled = [];
       persist();
       renderAll();
-    }
-    if (result.push) push(); else synced();
+    } else if (result.changed) lib.write(result.state);
+    if (!result.push) { if (open) synced(); } else if (open) push();
+    else planRef(remote.planId).set(result.state).catch(syncError("Push failed"));
   }
-  function pull() {
-    return syncDocRef.get({ source: "server" }).then(function (snap) { if (snap.exists) receive(snap.data()); return snap.exists; });
+  function pull(id) {
+    return planRef(id || state.planId).get({ source: "server" }).then(function (snap) { if (snap.exists) receive(snap.data()); return snap.exists; });
+  }
+  /** Brings one plan up to date in both directions. */
+  function syncPlan(id) {
+    return pull(id).then(function (found) {
+      var local = !found && cloud && (id === state.planId ? state : readPlan(id));
+      if (local) return planRef(id).set(S.clone(local));
+    });
+  }
+  /** Tells the other devices about plans that were added, restored or deleted here. */
+  function announce(ids) {
+    if (!cloud || !cloud.ready || !ids.length) return Promise.resolve();
+    var all = lib.index().plans, entry = {};
+    ids.forEach(function (id) { entry[id] = { mt: all[id].mt, deleted: !!all[id].deleted }; });
+    return Promise.all(ids.filter(function (id) { return !all[id].deleted; }).map(syncPlan)).then(function () {
+      if (cloud) return indexRef().set({ plans: entry }, { merge: true });
+    }).catch(syncError("Push failed"));
+  }
+  /** Applies the cloud's list of plans to this device. everything: also merge plans both sides have. */
+  function reconcile(remote, everything) {
+    var mine = cloud, d = L.diff(lib.index().plans, remote);
+    // A new device starts with an empty plan; it gives way to the ones from the cloud.
+    var blank = d.fetch.length && !remote[state.planId] && S.isBlank(state) ? state.planId : "";
+    var news = d.announce.filter(function (id) { return id !== blank; });
+    d.remove.forEach(function (id) {
+      var local = null;
+      try { local = id === state.planId ? state : readPlan(id); } catch (e) {}
+      if (local && local.updatedAt > remote[id].mt) { lib.write(local, Date.now()); news.push(id); return; } // edited after it was deleted elsewhere
+      lib.remove(id, remote[id].mt);
+      if (id !== state.planId) return;
+      var other = lib.list()[0];
+      if (!other || !openPlan(other.id)) showPlan(S.emptyState(todayISO()));
+      toast("The open plan was deleted on another device");
+    });
+    var both = everything ? lib.list().map(function (p) { return p.id; }).filter(function (id) { return id !== blank && news.indexOf(id) === -1 && d.fetch.indexOf(id) === -1; }) : [];
+    return Promise.all(d.fetch.concat(both).map(syncPlan)).then(function () {
+      if (cloud !== mine) return;
+      d.fetch.forEach(function (id) { try { var s = readPlan(id); if (s) lib.write(s, remote[id].mt); } catch (e) {} });
+      if (blank && blank === state.planId && S.isBlank(state)) {
+        var first = d.fetch.find(function (id) { return lib.list().some(function (p) { return p.id === id; }); });
+        if (first && openPlan(first)) lib.forget(blank);
+      }
+      if ($("plansDialog").open) renderPlans();
+      return announce(news);
+    });
+  }
+  /** Follows live changes to the open plan. */
+  function listenPlan() {
+    if (cloud.unplan) cloud.unplan();
+    cloud.unplan = planRef(state.planId).onSnapshot({ includeMetadataChanges: true }, function (snap) {
+      // Cached and not-yet-written snapshots are ignored: localStorage is already the offline copy.
+      if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+      if (!snap.exists) push();
+      else if (!pushTimer) receive(snap.data());
+      else pull().catch(syncError("Pull failed"));
+    }, syncError("Firestore error"));
   }
 
   function initSync(cfg, room) {
     stopSync();
+    var mine = cloud = { room: room, cfg: cfg, ready: false };
     setSyncUI("Connecting…", "badge-warn", "Connecting to " + cfg.projectId + ", room " + room);
     loadScript(SDK + "app-compat.js").then(function () { return loadScript(SDK + "firestore-compat.js"); }).then(function () {
       var fb = window.firebase, app = fb.apps[0];
@@ -1063,25 +1219,42 @@
       var db = window.firebase.firestore();
       // Must run before any other Firestore call; throws harmlessly when reconnecting.
       try { db.settings({ experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true, merge: true }); } catch (e) {}
-      syncDocRef = db.collection("timetables").doc(room);
-      var timer = setTimeout(function () {
+      if (cloud !== mine) return;
+      mine.col = db.collection("timetables");
+      mine.timer = setTimeout(function () {
         setSyncUI("No response", "badge-err", "No server response in 20s. Check that the Firestore database exists, its rules allow access, and no ad blocker or VPN blocks firestore.googleapis.com.");
       }, 20000);
-      var unsub = syncDocRef.onSnapshot({ includeMetadataChanges: true }, function (snap) {
-        // Cached and not-yet-written snapshots are ignored: localStorage is already the offline copy.
-        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-        clearTimeout(timer);
-        if (!snap.exists) push();
-        else if (!pushTimer) receive(snap.data());
-        else pull().catch(syncError("Pull failed"));
-      }, function (err) { clearTimeout(timer); syncError("Firestore error")(err); });
-      syncUnsub = function () { clearTimeout(timer); unsub(); };
-    }).catch(syncError("Could not connect"));
+      return Promise.all([mine.col.doc(room).get({ source: "server" }), indexRef().get({ source: "server" })]).then(function (got) {
+        clearTimeout(mine.timer);
+        if (cloud !== mine) return;
+        mine.ready = true;
+        if (!got[1].exists && got[0].exists) receive(got[0].data());
+        if (cloud !== mine) return;
+        return reconcile(got[1].exists && got[1].data().plans || {}, true);
+      }).then(function () {
+        if (cloud !== mine) return;
+        mine.unindex = indexRef().onSnapshot({ includeMetadataChanges: true }, function (snap) {
+          if (snap.metadata.fromCache || snap.metadata.hasPendingWrites || !snap.exists) return;
+          reconcile(snap.data().plans || {}).catch(syncError("Sync failed"));
+        }, syncError("Firestore error"));
+        listenPlan();
+      });
+    }).catch(function (err) {
+      if (cloud !== mine) return;
+      clearTimeout(mine.timer);
+      mine.ready = false; // wake() tries again
+      if (navigator.onLine) syncError("Could not connect")(err); else showOffline();
+    });
   }
+  function showOffline() { setSyncUI("Offline", "badge-warn", "Offline. Changes are saved here and sync when you reconnect."); }
   function stopSync() {
-    if (syncUnsub) syncUnsub();
     clearTimeout(pushTimer);
-    syncUnsub = syncDocRef = pushTimer = null;
+    pushTimer = null;
+    if (!cloud) return;
+    clearTimeout(cloud.timer);
+    if (cloud.unplan) cloud.unplan();
+    if (cloud.unindex) cloud.unindex();
+    cloud = null;
   }
   function connectSync() {
     var cfg, room = $("syncRoomInput").value.trim();
@@ -1092,8 +1265,8 @@
     initSync(cfg, room);
   }
   function forcePush() {
-    if (!syncDocRef) return toast("Connect first");
-    syncDocRef.get({ source: "server" }).then(function (snap) {
+    if (!cloud || !cloud.ready) return toast("Connect first");
+    planRef(state.planId).get({ source: "server" }).then(function (snap) {
       state.rev = Math.max(state.rev, snap.exists && snap.data().rev || 0) + 1;
       state.updatedAt = Date.now();
       persist();
@@ -1101,13 +1274,13 @@
     }).catch(syncError("Push failed"));
   }
   function forcePull() {
-    if (!syncDocRef) return toast("Connect first");
-    pull().then(function (found) { toast(found ? "Up to date with the cloud" : "This room is empty"); }).catch(syncError("Pull failed"));
+    if (!cloud || !cloud.ready) return toast("Connect first");
+    pull().then(function (found) { toast(found ? "Up to date with the cloud" : "This plan is not in the cloud yet"); }).catch(syncError("Pull failed"));
   }
   function disconnectSync() {
     stopSync();
     try { localStorage.removeItem(SYNC_CFG_KEY); } catch (e) {}
-    setSyncUI("On this device", "badge-info", "Not connected. Your plan is saved on this device only.");
+    setSyncUI("On this device", "badge-info", "Not connected. Your plans are saved on this device only.");
   }
 
   // iOS Safari suspends background tabs: push before going away, check the server on return.
@@ -1115,18 +1288,19 @@
   var lastWake = 0;
   function wake() {
     renderBanners();
-    if (!syncDocRef || !navigator.onLine || Date.now() - lastWake < 1500) return;
+    if (!cloud || !navigator.onLine || Date.now() - lastWake < 1500) return;
     lastWake = Date.now();
+    if (!cloud.ready) return initSync(cloud.cfg, cloud.room);
     pull().catch(function (err) { console.warn("Wake check failed", err); });
   }
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); else wake(); });
   window.addEventListener("focus", wake);
   window.addEventListener("online", wake);
-  window.addEventListener("offline", function () { if (syncDocRef) setSyncUI("Offline", "badge-warn", "Offline. Changes are saved here and sync when you reconnect."); });
+  window.addEventListener("offline", function () { if (cloud) showOffline(); });
   // Two tabs on one device: take over what the other tab saved.
   window.addEventListener("storage", function (e) {
-    if (e.key !== STORAGE_KEY || !e.newValue) return;
+    if (e.key !== lib.key(state.planId) || !e.newValue) return;
     try { state = S.normalize(JSON.parse(e.newValue), todayISO()); renderAll(); } catch (err) {}
   });
 

@@ -1,6 +1,6 @@
 /* Offline support: network first so a deploy shows up right away, cache when there is no connection. */
 var CACHE = "time-planner";
-var FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "frontend/styles.css", "frontend/scheduler.js", "frontend/store.js",
+var FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "frontend/styles.css", "frontend/scheduler.js", "frontend/store.js", "frontend/library.js",
   "frontend/importer.js", "frontend/calendar.js", "frontend/app.js"];
 
 self.addEventListener("install", function (e) {
