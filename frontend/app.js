@@ -971,7 +971,7 @@
   $("planForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var next = S.emptyState(todayISO());
-    if ($("planCopy").checked) next.rules = Object.assign(S.clone(state.rules), { startDate: todayISO(), categories: [], auto: true });
+    if ($("planCopy").checked) next.rules = Object.assign(S.clone(state.rules), { startDate: todayISO(), categories: [], auto: true, mode: "sequential" });
     next.rules.name = $("planName").value.trim() || "New plan";
     addPlan(next, "Created “" + next.rules.name + "”");
     $("planName").value = "";
