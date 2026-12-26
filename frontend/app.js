@@ -2,6 +2,7 @@
 (function () {
   var E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, C = window.PlannerCalendar;
   var L = window.PlannerLibrary, lib = L.create(localStorage);
+  var files = window.PlannerAutosave.create(showFiles), filesState = { state: "off" };
   var OLD_KEYS = ["study_planner_app_v2", "study_planner_app_v1"]; // single-plan storage: read once, never written
   var SYNC_CFG_KEY = "study_planner_firebase_v1";
   var THEME_KEY = "study_planner_theme";
@@ -71,6 +72,7 @@
   var cloud = null, pushTimer = null;
 
   function persist() {
+    files.save(state);
     try { lib.write(state); lib.setCurrent(state.planId); }
     catch (e) { toast("Could not save on this device: storage is full or blocked"); }
   }
@@ -356,6 +358,8 @@
   function doReplan() { undoable("Schedule updated", replan); }
   function renderBanners() {
     var box = $("banners"), out = [];
+    if (filesState.state === "paused") out.push(banner("warn", "Saving your plans to the folder “" + filesState.folder + "” is paused until you allow it again.", "Continue saving", resumeFiles));
+    if (filesState.state === "error") out.push(banner("warn", "Your plans could not be saved to the folder “" + filesState.folder + "”: " + filesState.message, "Try again", resumeFiles));
     var missed = E.missedSlots(state.schedule, todayISO(), nowMin()).length;
     if (state.dirty) out.push(banner("", "Your tasks or availability changed. Update the schedule to match.", "Update schedule", doReplan));
     else if (missed) out.push(banner("warn", missed + (missed === 1 ? " session was" : " sessions were") + " missed. Move the work to your next free time?", "Reschedule", doReplan));
@@ -877,6 +881,25 @@
     $("planButton").textContent = state.rules.name;
   }
 
+  // --- Plan files (see autosave.js) ---
+  function allPlans() {
+    return lib.list().map(function (p) {
+      try { return p.id === state.planId ? state : readPlan(p.id); } catch (e) { return null; }
+    }).filter(Boolean);
+  }
+  function showFiles(s) {
+    var before = filesState.state;
+    filesState = s;
+    $("filesChoose").textContent = s.state === "off" ? "Choose folder" : "Change folder";
+    $("filesResume").hidden = s.state !== "paused" && s.state !== "error";
+    $("filesStop").hidden = s.state === "off";
+    $("filesStatus").textContent = s.state === "on" ? "Saving to “" + s.folder + "”" + (s.savedAt ? ", last updated " + s.savedAt.toLocaleTimeString() : "")
+      : s.state === "off" ? "Not saving to files." : "";
+    if (before !== s.state) renderBanners();
+  }
+  function filesFailed(err) { if (err && err.name !== "AbortError") toast("Could not use that folder: " + err.message); }
+  function resumeFiles() { files.resume(allPlans).catch(filesFailed); }
+
   // --- Plans ---
   function showPlan(next) {
     flush();
@@ -1021,6 +1044,9 @@
     ics: function () { download("time-planner.ics", "text/calendar;charset=utf-8", S.toICS(state, new Date())); },
     exportJson: function () { download(state.rules.name.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") + "-plan.json", "application/json", JSON.stringify(state, null, 2)); },
     importJson: function () { $("importFile").click(); },
+    filesChoose: function () { files.choose(allPlans).catch(filesFailed); },
+    filesResume: resumeFiles,
+    filesStop: function () { files.stop().catch(filesFailed); },
     plans: function () { renderPlans(); $("plansDialog").showModal(); },
     closePlans: function () { $("plansDialog").close(); },
     print: function () { setView("list"); actions.expand(); switchTab("schedule"); window.print(); },
@@ -1143,7 +1169,7 @@
       unscheduled = [];
       persist();
       renderAll();
-    } else if (result.changed) lib.write(result.state);
+    } else if (result.changed) { lib.write(result.state); files.save(result.state); }
     if (!result.push) { if (open) synced(); } else if (open) push();
     else planRef(remote.planId).set(result.state).catch(syncError("Push failed"));
   }
@@ -1293,8 +1319,8 @@
     if (!cloud.ready) return initSync(cloud.cfg, cloud.room);
     pull().catch(function (err) { console.warn("Wake check failed", err); });
   }
-  window.addEventListener("pagehide", flush);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); else wake(); });
+  window.addEventListener("pagehide", function () { flush(); files.flush(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { flush(); files.flush(); } else wake(); });
   window.addEventListener("focus", wake);
   window.addEventListener("online", wake);
   window.addEventListener("offline", function () { if (cloud) showOffline(); });
@@ -1351,6 +1377,11 @@
   } catch (e) {}
   persist();
   renderAll();
+  if (files.supported) files.restore(allPlans).catch(filesFailed);
+  else {
+    $("filesChoose").hidden = true;
+    $("filesStatus").textContent = "This browser cannot save to a folder; that needs Edge or Chrome on a computer. Your progress here still reaches those files through sync.";
+  }
   if ("serviceWorker" in navigator && location.protocol !== "file:") {
     navigator.serviceWorker.register("sw.js").catch(function (e) { console.warn("Offline mode unavailable", e); });
   }

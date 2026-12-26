@@ -171,6 +171,16 @@
       </div>
     </div>
     <div class="card">
+      <h2>Save plans as files</h2>
+      <p class="muted">Pick a folder on your computer, and every plan is kept there as its own JSON file, updated as you go. Progress from your phone is included once it has synced.</p>
+      <div class="row">
+        <button class="btn btn-primary" id="filesChoose" data-action="filesChoose">Choose folder</button>
+        <button class="btn btn-primary" id="filesResume" data-action="filesResume" hidden>Continue saving</button>
+        <button class="btn" id="filesStop" data-action="filesStop" hidden>Stop</button>
+      </div>
+      <p id="filesStatus" class="muted" role="status"></p>
+    </div>
+    <div class="card">
       <h2>Sync between devices (optional)</h2>
       <p class="muted">Everything works without this. All your plans are synced. To sync, use your own Firebase project and the same room ID on each device. Setup steps are in the README.</p>
       <label class="field"><span>Room ID</span><input type="text" id="syncRoomInput" placeholder="something hard to guess" /></label>
@@ -290,6 +300,7 @@
 <script src="frontend/scheduler.js"></script>
 <script src="frontend/store.js"></script>
 <script src="frontend/library.js"></script>
+<script src="frontend/autosave.js"></script>
 <script src="frontend/importer.js"></script>
 <script src="frontend/calendar.js"></script>
 <script src="frontend/app.js"></script>

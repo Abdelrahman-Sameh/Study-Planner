@@ -28,7 +28,8 @@ Scripts load in this order, each an IIFE in ES5 style:
 3. `frontend/importer.js` → `window.PlannerImporter`: folders, files, CSV and pasted text to tasks. New material types are one entry in `KINDS`. Only file measuring touches the browser.
 4. `frontend/calendar.js` → `window.PlannerCalendar`: week view with drag and resize. Reports through callbacks and never changes state.
 5. `frontend/library.js` → `window.PlannerLibrary`: the set of plans in localStorage, and `diff` for syncing that set. Takes the storage as an argument, so it is testable.
-6. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, Firestore. Exposes nothing.
+6. `frontend/autosave.js` → `window.PlannerAutosave`: writes each plan to its own JSON file in a picked folder (File System Access API). One-way; files are matched by the `planId` inside them, and files it does not recognise are never changed.
+7. `frontend/app.js`: the `state` object (the open plan), rendering, dialogs, localStorage, Firestore. Exposes nothing.
 
 Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-tab`. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
 
@@ -36,7 +37,7 @@ New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
 ### State (version 4)
 
-`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, stories, queue, schedule }`, one per plan. Each is stored under `time_planner_plan_<planId>`, with the index in `time_planner_plans`. `study_planner_app_v1`/`_v2` are single-plan leftovers: read once, never written. Code that writes a plan to storage must also call `files.save(plan)` (`persist()` does). Switch plans only through `showPlan()`, which pushes pending edits and drops the old plan's Undo.
 
 - `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
 - A story is only a grouping: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.

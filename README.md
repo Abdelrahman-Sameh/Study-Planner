@@ -36,6 +36,12 @@ Set weekly hours (Sunday to Thursday by default), busy times, categories and rul
 
 Tap the plan name at the top to create, open, duplicate or delete plans. Importing asks whether to add the file as a new plan or replace the open one. Plans do not avoid each other's sessions: follow one at a time, and use stories to mix several goals in one plan.
 
+### Saving plans as files
+
+**Data → Save plans as files → Choose folder** keeps one JSON file per plan, named after the plan, and updates it a moment after every change. This needs Edge or Chrome on a computer, with the app open. Phones cannot write to a folder, but their changes reach the files through sync the next time the app is open on the computer. The browser may ask you to allow access again after a restart; the app shows a **Continue saving** button when it does.
+
+The files are copies: to load one, import it. A folder that is itself backed up, such as Google Drive, gives you an online backup too. Files of deleted plans are kept.
+
 ### Splitting a big story into steps
 
 In **Planner → New story**, enter the goal, an optional due date, and one step per line:

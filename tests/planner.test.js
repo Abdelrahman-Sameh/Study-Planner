@@ -5,6 +5,7 @@ require("../frontend/scheduler.js");
 require("../frontend/store.js");
 require("../frontend/importer.js");
 require("../frontend/library.js");
+require("../frontend/autosave.js");
 const E = window.PlannerEngine, S = window.PlannerStore, I = window.PlannerImporter, L = window.PlannerLibrary;
 
 const MON = "2027-01-04";
@@ -165,6 +166,14 @@ test("library: comparing with the cloud, the newest add or delete wins", () => {
     { same: on(1), mine: on(1), goneThere: on(1), goneHere: off(5), restored: on(9), gone: off(1) },
     { same: on(1), theirs: on(1), goneThere: off(5), goneHere: on(1), restored: off(5), gone: off(1), never: off(1) }),
   { fetch: ["theirs"], remove: ["goneThere"], announce: ["goneHere", "restored", "mine"] });
+});
+
+test("plan files get safe, unique names", () => {
+  const f = window.PlannerAutosave.fileName;
+  assert.equal(f("Rust, C++ & CCNA", []), "Rust, C++ & CCNA.json");
+  assert.equal(f('a/b:c*"?.', []), "a b c.json");
+  assert.equal(f("My plan", ["my plan.JSON".toLowerCase(), "My plan (2).json"]), "My plan (3).json");
+  assert.deepEqual([f("  ", []), f("con", [])], ["Plan.json", "con plan.json"]);
 });
 
 test("normalize repairs bad data and rejects foreign files", () => {
