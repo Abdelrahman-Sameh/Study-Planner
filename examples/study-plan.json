@@ -1,0 +1,2492 @@
+{
+ "version": 2,
+ "planId": "example",
+ "rev": 0,
+ "updatedAt": 0,
+ "notes": "Jeremy's IT Lab CCNA playlist: https://www.youtube.com/playlist?list=PLxbwE86jKRgMpuZuLBivzlM8s2Dk5lXBQ\nThe Rust Book: https://doc.rust-lang.org/book/\nRustlings: https://github.com/rust-lang/rustlings\nRefactoring.Guru: https://refactoring.guru/design-patterns\nRust Design Patterns: https://rust-unofficial.github.io/patterns/\nPacket Tracer: https://www.netacad.com/cisco-packet-tracer\nCCNA exam topics: https://learningnetwork.cisco.com/s/ccna-exam-topics\nAnki: https://apps.ankiweb.net/",
+ "notesMt": 1,
+ "dirty": false,
+ "rules": {
+  "name": "Rust, Design Patterns, QNX and CCNA",
+  "startDate": "2026-12-25",
+  "speed": 1.25,
+  "breakMin": 10,
+  "minChunk": 25,
+  "maxChunk": 0,
+  "mode": "balanced",
+  "alertMin": 10,
+  "week": [
+   {
+    "on": true,
+    "start": "22:00",
+    "end": "05:00",
+    "budget": 95
+   },
+   {
+    "on": true,
+    "start": "22:00",
+    "end": "05:00",
+    "budget": 95
+   },
+   {
+    "on": true,
+    "start": "22:00",
+    "end": "05:00",
+    "budget": 95
+   },
+   {
+    "on": true,
+    "start": "22:00",
+    "end": "05:00",
+    "budget": 95
+   },
+   {
+    "on": true,
+    "start": "22:00",
+    "end": "05:00",
+    "budget": 95
+   },
+   {
+    "on": true,
+    "start": "14:00",
+    "end": "21:00",
+    "budget": 210
+   },
+   {
+    "on": true,
+    "start": "10:30",
+    "end": "17:30",
+    "budget": 210
+   }
+  ],
+  "exceptions": [
+   {
+    "id": "xmy4drxv80oisv",
+    "name": "Vacation (Friday)",
+    "from": "2026-12-25",
+    "to": "2027-01-03",
+    "off": false,
+    "days": [
+     5
+    ],
+    "start": "14:00",
+    "end": "21:00",
+    "budget": 210
+   },
+   {
+    "id": "xmy4drxv81um00",
+    "name": "Vacation",
+    "from": "2026-12-25",
+    "to": "2027-01-03",
+    "off": false,
+    "days": [],
+    "start": "10:30",
+    "end": "17:30",
+    "budget": 210
+   }
+  ],
+  "blocks": [
+   {
+    "id": "bmy4drxvc268cr",
+    "name": "Fajr",
+    "start": "05:18",
+    "dur": 45,
+    "days": []
+   },
+   {
+    "id": "bmy4drxvc3x8kz",
+    "name": "Dhuhr",
+    "start": "12:00",
+    "dur": 45,
+    "days": []
+   },
+   {
+    "id": "bmy4drxvc4tym4",
+    "name": "Asr",
+    "start": "14:50",
+    "dur": 45,
+    "days": []
+   },
+   {
+    "id": "bmy4drxvc5c242",
+    "name": "Maghrib",
+    "start": "17:10",
+    "dur": 45,
+    "days": []
+   },
+   {
+    "id": "bmy4drxvc672ks",
+    "name": "Isha",
+    "start": "18:32",
+    "dur": 45,
+    "days": []
+   }
+  ]
+ },
+ "queue": [
+  {
+   "id": "r1",
+   "track": "Rust",
+   "title": "Rust R1 — Crash Course",
+   "min1x": 134,
+   "note": "Install rustup",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "r2",
+   "track": "Rust",
+   "title": "Rust R2 — Basics",
+   "min1x": 118,
+   "note": "02Basics/01_introduction.pptx",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "r3",
+   "track": "Rust",
+   "title": "Rust R3 — Ownership & Structs",
+   "min1x": 105,
+   "note": "02 Common Programming Concepts.pdf",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "r4",
+   "track": "Rust",
+   "title": "Rust R4 — Packages & Collections",
+   "min1x": 99,
+   "note": "03 Packages,Collections.pdf",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "dp1",
+   "track": "DP",
+   "title": "DP1 — SOLID, UML, PlantUML",
+   "min1x": 168,
+   "note": "01SOLID_UML_PlantUML/01_introduction.pptx",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "dp2",
+   "track": "DP",
+   "title": "DP2 — Creational Patterns",
+   "min1x": 169,
+   "note": "creational.mp4",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "dp3",
+   "track": "DP",
+   "title": "DP3 — Structural Patterns",
+   "min1x": 105,
+   "note": "02_Structural.pdf",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "dp4",
+   "track": "DP",
+   "title": "DP4 — Behavioural Patterns Pt 1",
+   "min1x": 126,
+   "note": "Part 1",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "dp5",
+   "track": "DP",
+   "title": "DP5 — Behavioural Patterns Pt 2",
+   "min1x": 143,
+   "note": "03_Behavioral.pptx",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx5",
+   "track": "QNX",
+   "title": "QNX 5 — QNX Interprocess Communication",
+   "min1x": 420,
+   "note": "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx6",
+   "track": "QNX",
+   "title": "QNX 6 — Comparing QNX IPC Methods",
+   "min1x": 30,
+   "note": "Official est. ~30m",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx7",
+   "track": "QNX",
+   "title": "QNX 7 — Introduction to Hardware Programming",
+   "min1x": 150,
+   "note": "Official est. ~2h 30m (MMIO, Interrupts, DMA)",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx8",
+   "track": "QNX",
+   "title": "QNX 8 — Timers, Clocks and Timeouts",
+   "min1x": 120,
+   "note": "Official est. ~2h",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx9",
+   "track": "QNX",
+   "title": "QNX 9 — Build a QNX Neutrino Boot/OS Image",
+   "min1x": 120,
+   "note": "Official est. ~2h",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx10",
+   "track": "QNX",
+   "title": "QNX 10 — Introduction to Resource Managers",
+   "min1x": 180,
+   "note": "Official est. ~3h",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "qnx-end",
+   "track": "QNX",
+   "title": "QNX — Conclusion",
+   "min1x": 15,
+   "note": "Course wrap-up",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna1",
+   "track": "CCNA",
+   "title": "CCNA 1 (Vid #1–#2) — Network Devices",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna2",
+   "track": "CCNA",
+   "title": "CCNA 2 (Vid #3–#4) — Interfaces & Cables",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna3",
+   "track": "CCNA",
+   "title": "CCNA 3 (Vid #5–#6) — OSI & TCP/IP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna4",
+   "track": "CCNA",
+   "title": "CCNA 4 (Vid #7–#8) — Intro to CLI",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna5",
+   "track": "CCNA",
+   "title": "CCNA 5 (Vid #9–#10) — Ethernet LAN Switching Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna6",
+   "track": "CCNA",
+   "title": "CCNA 6 (Vid #11–#12) — Ethernet LAN Switching Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna7",
+   "track": "CCNA",
+   "title": "CCNA 7 (Vid #13–#14) — IPv4 Addressing Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna8",
+   "track": "CCNA",
+   "title": "CCNA 8 (Vid #15–#16) — IPv4 Addressing Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna9",
+   "track": "CCNA",
+   "title": "CCNA 9 (Vid #17–#18) — Switch Interfaces",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna10",
+   "track": "CCNA",
+   "title": "CCNA 10 (Vid #19–#20) — IPv4 Header",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna11",
+   "track": "CCNA",
+   "title": "CCNA 11 (Vid #21–#22) — Static Routing",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna12",
+   "track": "CCNA",
+   "title": "CCNA 12 (Vid #23–#24) — Life of a Packet",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna13",
+   "track": "CCNA",
+   "title": "CCNA 13 (Vid #25–#26) — Subnetting Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna14",
+   "track": "CCNA",
+   "title": "CCNA 14 (Vid #27–#28) — Subnetting Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna15",
+   "track": "CCNA",
+   "title": "CCNA 15 (Vid #29–#30) — Subnetting Pt 3 (VLSM)",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna16",
+   "track": "CCNA",
+   "title": "CCNA 16 (Vid #31–#32) — VLANs Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna17",
+   "track": "CCNA",
+   "title": "CCNA 17 (Vid #33–#34) — VLANs Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna18",
+   "track": "CCNA",
+   "title": "CCNA 18 (Vid #35–#36) — VLANs Pt 3",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna19",
+   "track": "CCNA",
+   "title": "CCNA 19 (Vid #37–#38) — DTP & VTP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna20",
+   "track": "CCNA",
+   "title": "CCNA 20 (Vid #39–#40) — STP Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna21",
+   "track": "CCNA",
+   "title": "CCNA 21 (Vid #41–#42) — STP Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna22",
+   "track": "CCNA",
+   "title": "CCNA 22 (Vid #43–#44) — RSTP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna23",
+   "track": "CCNA",
+   "title": "CCNA 23 (Vid #45–#46) — EtherChannel",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna24",
+   "track": "CCNA",
+   "title": "CCNA 24 (Vid #47–#48) — Dynamic Routing",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna25",
+   "track": "CCNA",
+   "title": "CCNA 25 (Vid #49–#50) — RIP & EIGRP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna26",
+   "track": "CCNA",
+   "title": "CCNA 26 (Vid #51–#52) — OSPF Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna27",
+   "track": "CCNA",
+   "title": "CCNA 27 (Vid #53–#54) — OSPF Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna28",
+   "track": "CCNA",
+   "title": "CCNA 28 (Vid #55–#56) — OSPF Pt 3",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna29",
+   "track": "CCNA",
+   "title": "CCNA 29 (Vid #57–#58) — FHRP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna30",
+   "track": "CCNA",
+   "title": "CCNA 30 (Vid #59–#60) — TCP & UDP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna31",
+   "track": "CCNA",
+   "title": "CCNA 31 (Vid #61–#62) — IPv6 Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna32",
+   "track": "CCNA",
+   "title": "CCNA 32 (Vid #63–#64) — IPv6 Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna33",
+   "track": "CCNA",
+   "title": "CCNA 33 (Vid #65–#66) — IPv6 Pt 3",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna34",
+   "track": "CCNA",
+   "title": "CCNA 34 (Vid #67–#68) — Standard ACLs",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna35",
+   "track": "CCNA",
+   "title": "CCNA 35 (Vid #69–#70) — Extended ACLs",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna36",
+   "track": "CCNA",
+   "title": "CCNA 36 (Vid #71–#72) — CDP & LLDP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna37",
+   "track": "CCNA",
+   "title": "CCNA 37 (Vid #73–#74) — NTP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna38",
+   "track": "CCNA",
+   "title": "CCNA 38 (Vid #75–#76) — DNS",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna39",
+   "track": "CCNA",
+   "title": "CCNA 39 (Vid #77–#78) — DHCP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna40",
+   "track": "CCNA",
+   "title": "CCNA 40 (Vid #79–#80) — SNMP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna41",
+   "track": "CCNA",
+   "title": "CCNA 41 (Vid #81–#82) — Syslog",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna42",
+   "track": "CCNA",
+   "title": "CCNA 42 (Vid #83–#84) — SSH",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna43",
+   "track": "CCNA",
+   "title": "CCNA 43 (Vid #85–#86) — FTP & TFTP",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna44",
+   "track": "CCNA",
+   "title": "CCNA 44 (Vid #87–#88) — NAT Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna45",
+   "track": "CCNA",
+   "title": "CCNA 45 (Vid #89–#90) — NAT Pt 2 (PAT)",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna46",
+   "track": "CCNA",
+   "title": "CCNA 46 (Vid #91–#92) — QoS Pt 1",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna47",
+   "track": "CCNA",
+   "title": "CCNA 47 (Vid #93–#94) — QoS Pt 2",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna48",
+   "track": "CCNA",
+   "title": "CCNA 48 (Vid #95–#96) — Security Fundamentals",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna49",
+   "track": "CCNA",
+   "title": "CCNA 49 (Vid #97–#98) — Port Security",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna50",
+   "track": "CCNA",
+   "title": "CCNA 50 (Vid #99–#100) — DHCP Snooping",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna51",
+   "track": "CCNA",
+   "title": "CCNA 51 (Vid #101–#102) — DAI",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna52",
+   "track": "CCNA",
+   "title": "CCNA 52 (Vid #103–#104) — LAN Architectures",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna53",
+   "track": "CCNA",
+   "title": "CCNA 53 (Vid #105–#106) — WAN Architectures",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna54",
+   "track": "CCNA",
+   "title": "CCNA 54 (Vid #107–#108) — Virtualization / Cloud",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna55",
+   "track": "CCNA",
+   "title": "CCNA 55 (Vid #109–#110) — Wireless Principles",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna56",
+   "track": "CCNA",
+   "title": "CCNA 56 (Vid #111–#112) — Wireless Architectures",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna57",
+   "track": "CCNA",
+   "title": "CCNA 57 (Vid #113–#114) — Wireless Security",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna58",
+   "track": "CCNA",
+   "title": "CCNA 58 (Vid #115–#116) — Wireless Config",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna59",
+   "track": "CCNA",
+   "title": "CCNA 59 (Vid #117–#118) — Automation Intro",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna60",
+   "track": "CCNA",
+   "title": "CCNA 60 (Vid #119–#120) — JSON, XML, YAML",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna61",
+   "track": "CCNA",
+   "title": "CCNA 61 (Vid #121–#122) — REST APIs",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna62",
+   "track": "CCNA",
+   "title": "CCNA 62 (Vid #123–#124) — SDN",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna63",
+   "track": "CCNA",
+   "title": "CCNA 63 (Vid #125–#126) — Ansible, Puppet & Chef",
+   "min1x": 55,
+   "note": "Lecture + Packet Tracer Lab",
+   "priority": "normal",
+   "due": ""
+  },
+  {
+   "id": "ccna-mega",
+   "track": "CCNA",
+   "title": "CCNA Mega Lab (Capstone)",
+   "min1x": 150,
+   "note": "Full topology walkthrough",
+   "priority": "normal",
+   "due": ""
+  }
+ ],
+ "schedule": [
+  {
+   "id": "2026-12-25",
+   "date": "2026-12-25",
+   "slots": [
+    {
+     "id": "v1-2026-12-25-0",
+     "itemId": "r1",
+     "track": "Rust",
+     "title": "Rust R1 — Crash Course (Pt 1)",
+     "note": "Install rustup",
+     "at": 840,
+     "dur": 50,
+     "credit": 62.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-25-1",
+     "itemId": "r1",
+     "track": "Rust",
+     "title": "Rust R1 — Crash Course (Pt 2)",
+     "note": "Install rustup",
+     "at": 935,
+     "dur": 57,
+     "credit": 71.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-25-2",
+     "itemId": "r2",
+     "track": "Rust",
+     "title": "Rust R2 — Basics (Pt 1)",
+     "note": "02Basics/01_introduction.pptx",
+     "at": 1002,
+     "dur": 28,
+     "credit": 35,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-25-3",
+     "itemId": "ccna1",
+     "track": "CCNA",
+     "title": "CCNA 1 (Vid #1–#2) — Network Devices (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1075,
+     "dur": 37,
+     "credit": 46.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-25-4",
+     "itemId": "ccna1",
+     "track": "CCNA",
+     "title": "CCNA 1 (Vid #1–#2) — Network Devices (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1157,
+     "dur": 7,
+     "credit": 8.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-25-5",
+     "itemId": "ccna2",
+     "track": "CCNA",
+     "title": "CCNA 2 (Vid #3–#4) — Interfaces & Cables",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1174,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-26",
+   "date": "2026-12-26",
+   "slots": [
+    {
+     "id": "v1-2026-12-26-0",
+     "itemId": "r2",
+     "track": "Rust",
+     "title": "Rust R2 — Basics (Pt 2)",
+     "note": "02Basics/01_introduction.pptx",
+     "at": 630,
+     "dur": 66,
+     "credit": 82.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-26-1",
+     "itemId": "r3",
+     "track": "Rust",
+     "title": "Rust R3 — Ownership & Structs",
+     "note": "02 Common Programming Concepts.pdf",
+     "at": 765,
+     "dur": 84,
+     "credit": 105,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-26-2",
+     "itemId": "ccna3",
+     "track": "CCNA",
+     "title": "CCNA 3 (Vid #5–#6) — OSI & TCP/IP (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 859,
+     "dur": 31,
+     "credit": 38.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-26-3",
+     "itemId": "ccna3",
+     "track": "CCNA",
+     "title": "CCNA 3 (Vid #5–#6) — OSI & TCP/IP (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 13,
+     "credit": 16.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-27",
+   "date": "2026-12-27",
+   "slots": [
+    {
+     "id": "v1-2026-12-27-0",
+     "itemId": "r4",
+     "track": "Rust",
+     "title": "Rust R4 — Packages & Collections",
+     "note": "03 Packages,Collections.pdf",
+     "at": 630,
+     "dur": 79,
+     "credit": 98.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-27-1",
+     "itemId": "dp1",
+     "track": "DP",
+     "title": "DP1 — SOLID, UML, PlantUML (Pt 1)",
+     "note": "01SOLID_UML_PlantUML/01_introduction.pptx",
+     "at": 765,
+     "dur": 125,
+     "credit": 156.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-28",
+   "date": "2026-12-28",
+   "slots": [
+    {
+     "id": "v1-2026-12-28-0",
+     "itemId": "dp1",
+     "track": "DP",
+     "title": "DP1 — SOLID, UML, PlantUML (Pt 2)",
+     "note": "01SOLID_UML_PlantUML/01_introduction.pptx",
+     "at": 630,
+     "dur": 9,
+     "credit": 11.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-28-1",
+     "itemId": "dp2",
+     "track": "DP",
+     "title": "DP2 — Creational Patterns (Pt 1)",
+     "note": "creational.mp4",
+     "at": 649,
+     "dur": 71,
+     "credit": 88.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-28-2",
+     "itemId": "dp2",
+     "track": "DP",
+     "title": "DP2 — Creational Patterns (Pt 2)",
+     "note": "creational.mp4",
+     "at": 765,
+     "dur": 64,
+     "credit": 80,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-28-3",
+     "itemId": "ccna4",
+     "track": "CCNA",
+     "title": "CCNA 4 (Vid #7–#8) — Intro to CLI",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 839,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-29",
+   "date": "2026-12-29",
+   "slots": [
+    {
+     "id": "v1-2026-12-29-0",
+     "itemId": "dp3",
+     "track": "DP",
+     "title": "DP3 — Structural Patterns",
+     "note": "02_Structural.pdf",
+     "at": 630,
+     "dur": 84,
+     "credit": 105,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-29-1",
+     "itemId": "dp4",
+     "track": "DP",
+     "title": "DP4 — Behavioural Patterns Pt 1",
+     "note": "Part 1",
+     "at": 765,
+     "dur": 101,
+     "credit": 126.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-29-2",
+     "itemId": "ccna5",
+     "track": "CCNA",
+     "title": "CCNA 5 (Vid #9–#10) — Ethernet LAN Switching Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-30",
+   "date": "2026-12-30",
+   "slots": [
+    {
+     "id": "v1-2026-12-30-0",
+     "itemId": "dp5",
+     "track": "DP",
+     "title": "DP5 — Behavioural Patterns Pt 2 (Pt 1)",
+     "note": "03_Behavioral.pptx",
+     "at": 630,
+     "dur": 90,
+     "credit": 112.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-30-1",
+     "itemId": "dp5",
+     "track": "DP",
+     "title": "DP5 — Behavioural Patterns Pt 2 (Pt 2)",
+     "note": "03_Behavioral.pptx",
+     "at": 765,
+     "dur": 24,
+     "credit": 30,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-30-2",
+     "itemId": "qnx5",
+     "track": "QNX",
+     "title": "QNX 5 — QNX Interprocess Communication (Pt 1)",
+     "note": "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)",
+     "at": 799,
+     "dur": 91,
+     "credit": 113.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2026-12-31",
+   "date": "2026-12-31",
+   "slots": [
+    {
+     "id": "v1-2026-12-31-0",
+     "itemId": "qnx5",
+     "track": "QNX",
+     "title": "QNX 5 — QNX Interprocess Communication (Pt 2)",
+     "note": "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)",
+     "at": 630,
+     "dur": 90,
+     "credit": 112.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2026-12-31-1",
+     "itemId": "qnx5",
+     "track": "QNX",
+     "title": "QNX 5 — QNX Interprocess Communication (Pt 3)",
+     "note": "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)",
+     "at": 765,
+     "dur": 120,
+     "credit": 150,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-01",
+   "date": "2027-01-01",
+   "slots": [
+    {
+     "id": "v1-2027-01-01-0",
+     "itemId": "qnx5",
+     "track": "QNX",
+     "title": "QNX 5 — QNX Interprocess Communication (Pt 4)",
+     "note": "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)",
+     "at": 840,
+     "dur": 35,
+     "credit": 43.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-01-1",
+     "itemId": "qnx6",
+     "track": "QNX",
+     "title": "QNX 6 — Comparing QNX IPC Methods",
+     "note": "Official est. ~30m",
+     "at": 935,
+     "dur": 24,
+     "credit": 30,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-01-2",
+     "itemId": "qnx7",
+     "track": "QNX",
+     "title": "QNX 7 — Introduction to Hardware Programming (Pt 1)",
+     "note": "Official est. ~2h 30m (MMIO, Interrupts, DMA)",
+     "at": 969,
+     "dur": 61,
+     "credit": 76.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-01-3",
+     "itemId": "qnx7",
+     "track": "QNX",
+     "title": "QNX 7 — Introduction to Hardware Programming (Pt 2)",
+     "note": "Official est. ~2h 30m (MMIO, Interrupts, DMA)",
+     "at": 1075,
+     "dur": 37,
+     "credit": 46.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-01-4",
+     "itemId": "ccna6",
+     "track": "CCNA",
+     "title": "CCNA 6 (Vid #11–#12) — Ethernet LAN Switching Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1157,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-02",
+   "date": "2027-01-02",
+   "slots": [
+    {
+     "id": "v1-2027-01-02-0",
+     "itemId": "qnx7",
+     "track": "QNX",
+     "title": "QNX 7 — Introduction to Hardware Programming (Pt 3)",
+     "note": "Official est. ~2h 30m (MMIO, Interrupts, DMA)",
+     "at": 630,
+     "dur": 22,
+     "credit": 27.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-02-1",
+     "itemId": "qnx8",
+     "track": "QNX",
+     "title": "QNX 8 — Timers, Clocks and Timeouts (Pt 1)",
+     "note": "Official est. ~2h",
+     "at": 662,
+     "dur": 58,
+     "credit": 72.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-02-2",
+     "itemId": "qnx8",
+     "track": "QNX",
+     "title": "QNX 8 — Timers, Clocks and Timeouts (Pt 2)",
+     "note": "Official est. ~2h",
+     "at": 765,
+     "dur": 38,
+     "credit": 47.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-02-3",
+     "itemId": "qnx9",
+     "track": "QNX",
+     "title": "QNX 9 — Build a QNX Neutrino Boot/OS Image (Pt 1)",
+     "note": "Official est. ~2h",
+     "at": 813,
+     "dur": 77,
+     "credit": 96.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-03",
+   "date": "2027-01-03",
+   "slots": [
+    {
+     "id": "v1-2027-01-03-0",
+     "itemId": "qnx9",
+     "track": "QNX",
+     "title": "QNX 9 — Build a QNX Neutrino Boot/OS Image (Pt 2)",
+     "note": "Official est. ~2h",
+     "at": 630,
+     "dur": 19,
+     "credit": 23.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-03-1",
+     "itemId": "qnx10",
+     "track": "QNX",
+     "title": "QNX 10 — Introduction to Resource Managers (Pt 1)",
+     "note": "Official est. ~3h",
+     "at": 659,
+     "dur": 61,
+     "credit": 76.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-03-2",
+     "itemId": "qnx10",
+     "track": "QNX",
+     "title": "QNX 10 — Introduction to Resource Managers (Pt 2)",
+     "note": "Official est. ~3h",
+     "at": 765,
+     "dur": 83,
+     "credit": 103.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-03-3",
+     "itemId": "ccna7",
+     "track": "CCNA",
+     "title": "CCNA 7 (Vid #13–#14) — IPv4 Addressing Pt 1 (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 858,
+     "dur": 32,
+     "credit": 40,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-04",
+   "date": "2027-01-04",
+   "slots": [
+    {
+     "id": "v1-2027-01-04-0",
+     "itemId": "qnx-end",
+     "track": "QNX",
+     "title": "QNX — Conclusion",
+     "note": "Course wrap-up",
+     "at": 1320,
+     "dur": 12,
+     "credit": 15,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-04-1",
+     "itemId": "ccna7",
+     "track": "CCNA",
+     "title": "CCNA 7 (Vid #13–#14) — IPv4 Addressing Pt 1 (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1342,
+     "dur": 12,
+     "credit": 15,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-04-2",
+     "itemId": "ccna8",
+     "track": "CCNA",
+     "title": "CCNA 8 (Vid #15–#16) — IPv4 Addressing Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1364,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-04-3",
+     "itemId": "ccna9",
+     "track": "CCNA",
+     "title": "CCNA 9 (Vid #17–#18) — Switch Interfaces",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1418,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-05",
+   "date": "2027-01-05",
+   "slots": [
+    {
+     "id": "v1-2027-01-05-0",
+     "itemId": "ccna10",
+     "track": "CCNA",
+     "title": "CCNA 10 (Vid #19–#20) — IPv4 Header",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-05-1",
+     "itemId": "ccna11",
+     "track": "CCNA",
+     "title": "CCNA 11 (Vid #21–#22) — Static Routing",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-06",
+   "date": "2027-01-06",
+   "slots": [
+    {
+     "id": "v1-2027-01-06-0",
+     "itemId": "ccna12",
+     "track": "CCNA",
+     "title": "CCNA 12 (Vid #23–#24) — Life of a Packet",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-06-1",
+     "itemId": "ccna13",
+     "track": "CCNA",
+     "title": "CCNA 13 (Vid #25–#26) — Subnetting Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-07",
+   "date": "2027-01-07",
+   "slots": [
+    {
+     "id": "v1-2027-01-07-0",
+     "itemId": "ccna14",
+     "track": "CCNA",
+     "title": "CCNA 14 (Vid #27–#28) — Subnetting Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-07-1",
+     "itemId": "ccna15",
+     "track": "CCNA",
+     "title": "CCNA 15 (Vid #29–#30) — Subnetting Pt 3 (VLSM)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-08",
+   "date": "2027-01-08",
+   "slots": [
+    {
+     "id": "v1-2027-01-08-0",
+     "itemId": "ccna16",
+     "track": "CCNA",
+     "title": "CCNA 16 (Vid #31–#32) — VLANs Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 840,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-08-1",
+     "itemId": "ccna17",
+     "track": "CCNA",
+     "title": "CCNA 17 (Vid #33–#34) — VLANs Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-08-2",
+     "itemId": "ccna18",
+     "track": "CCNA",
+     "title": "CCNA 18 (Vid #35–#36) — VLANs Pt 3 (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 989,
+     "dur": 41,
+     "credit": 51.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-08-3",
+     "itemId": "ccna18",
+     "track": "CCNA",
+     "title": "CCNA 18 (Vid #35–#36) — VLANs Pt 3 (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1075,
+     "dur": 3,
+     "credit": 3.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-08-4",
+     "itemId": "ccna19",
+     "track": "CCNA",
+     "title": "CCNA 19 (Vid #37–#38) — DTP & VTP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1157,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-08-5",
+     "itemId": "ccna20",
+     "track": "CCNA",
+     "title": "CCNA 20 (Vid #39–#40) — STP Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1211,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-09",
+   "date": "2027-01-09",
+   "slots": [
+    {
+     "id": "v1-2027-01-09-0",
+     "itemId": "ccna21",
+     "track": "CCNA",
+     "title": "CCNA 21 (Vid #41–#42) — STP Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 630,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-09-1",
+     "itemId": "ccna22",
+     "track": "CCNA",
+     "title": "CCNA 22 (Vid #43–#44) — RSTP (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 684,
+     "dur": 36,
+     "credit": 45,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-09-2",
+     "itemId": "ccna22",
+     "track": "CCNA",
+     "title": "CCNA 22 (Vid #43–#44) — RSTP (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 765,
+     "dur": 8,
+     "credit": 10,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-09-3",
+     "itemId": "ccna23",
+     "track": "CCNA",
+     "title": "CCNA 23 (Vid #45–#46) — EtherChannel",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 783,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-09-4",
+     "itemId": "ccna24",
+     "track": "CCNA",
+     "title": "CCNA 24 (Vid #47–#48) — Dynamic Routing",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 837,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-09-5",
+     "itemId": "ccna25",
+     "track": "CCNA",
+     "title": "CCNA 25 (Vid #49–#50) — RIP & EIGRP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-10",
+   "date": "2027-01-10",
+   "slots": [
+    {
+     "id": "v1-2027-01-10-0",
+     "itemId": "ccna26",
+     "track": "CCNA",
+     "title": "CCNA 26 (Vid #51–#52) — OSPF Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-10-1",
+     "itemId": "ccna27",
+     "track": "CCNA",
+     "title": "CCNA 27 (Vid #53–#54) — OSPF Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-11",
+   "date": "2027-01-11",
+   "slots": [
+    {
+     "id": "v1-2027-01-11-0",
+     "itemId": "ccna28",
+     "track": "CCNA",
+     "title": "CCNA 28 (Vid #55–#56) — OSPF Pt 3",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-11-1",
+     "itemId": "ccna29",
+     "track": "CCNA",
+     "title": "CCNA 29 (Vid #57–#58) — FHRP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-12",
+   "date": "2027-01-12",
+   "slots": [
+    {
+     "id": "v1-2027-01-12-0",
+     "itemId": "ccna30",
+     "track": "CCNA",
+     "title": "CCNA 30 (Vid #59–#60) — TCP & UDP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-12-1",
+     "itemId": "ccna31",
+     "track": "CCNA",
+     "title": "CCNA 31 (Vid #61–#62) — IPv6 Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-13",
+   "date": "2027-01-13",
+   "slots": [
+    {
+     "id": "v1-2027-01-13-0",
+     "itemId": "ccna32",
+     "track": "CCNA",
+     "title": "CCNA 32 (Vid #63–#64) — IPv6 Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-13-1",
+     "itemId": "ccna33",
+     "track": "CCNA",
+     "title": "CCNA 33 (Vid #65–#66) — IPv6 Pt 3",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-14",
+   "date": "2027-01-14",
+   "slots": [
+    {
+     "id": "v1-2027-01-14-0",
+     "itemId": "ccna34",
+     "track": "CCNA",
+     "title": "CCNA 34 (Vid #67–#68) — Standard ACLs",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-14-1",
+     "itemId": "ccna35",
+     "track": "CCNA",
+     "title": "CCNA 35 (Vid #69–#70) — Extended ACLs",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-15",
+   "date": "2027-01-15",
+   "slots": [
+    {
+     "id": "v1-2027-01-15-0",
+     "itemId": "ccna36",
+     "track": "CCNA",
+     "title": "CCNA 36 (Vid #71–#72) — CDP & LLDP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 840,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-15-1",
+     "itemId": "ccna37",
+     "track": "CCNA",
+     "title": "CCNA 37 (Vid #73–#74) — NTP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-15-2",
+     "itemId": "ccna38",
+     "track": "CCNA",
+     "title": "CCNA 38 (Vid #75–#76) — DNS (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 989,
+     "dur": 41,
+     "credit": 51.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-15-3",
+     "itemId": "ccna38",
+     "track": "CCNA",
+     "title": "CCNA 38 (Vid #75–#76) — DNS (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1075,
+     "dur": 3,
+     "credit": 3.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-15-4",
+     "itemId": "ccna39",
+     "track": "CCNA",
+     "title": "CCNA 39 (Vid #77–#78) — DHCP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1157,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-15-5",
+     "itemId": "ccna40",
+     "track": "CCNA",
+     "title": "CCNA 40 (Vid #79–#80) — SNMP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1211,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-16",
+   "date": "2027-01-16",
+   "slots": [
+    {
+     "id": "v1-2027-01-16-0",
+     "itemId": "ccna41",
+     "track": "CCNA",
+     "title": "CCNA 41 (Vid #81–#82) — Syslog",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 630,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-16-1",
+     "itemId": "ccna42",
+     "track": "CCNA",
+     "title": "CCNA 42 (Vid #83–#84) — SSH (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 684,
+     "dur": 36,
+     "credit": 45,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-16-2",
+     "itemId": "ccna42",
+     "track": "CCNA",
+     "title": "CCNA 42 (Vid #83–#84) — SSH (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 765,
+     "dur": 8,
+     "credit": 10,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-16-3",
+     "itemId": "ccna43",
+     "track": "CCNA",
+     "title": "CCNA 43 (Vid #85–#86) — FTP & TFTP",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 783,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-16-4",
+     "itemId": "ccna44",
+     "track": "CCNA",
+     "title": "CCNA 44 (Vid #87–#88) — NAT Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 837,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-16-5",
+     "itemId": "ccna45",
+     "track": "CCNA",
+     "title": "CCNA 45 (Vid #89–#90) — NAT Pt 2 (PAT)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-17",
+   "date": "2027-01-17",
+   "slots": [
+    {
+     "id": "v1-2027-01-17-0",
+     "itemId": "ccna46",
+     "track": "CCNA",
+     "title": "CCNA 46 (Vid #91–#92) — QoS Pt 1",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-17-1",
+     "itemId": "ccna47",
+     "track": "CCNA",
+     "title": "CCNA 47 (Vid #93–#94) — QoS Pt 2",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-18",
+   "date": "2027-01-18",
+   "slots": [
+    {
+     "id": "v1-2027-01-18-0",
+     "itemId": "ccna48",
+     "track": "CCNA",
+     "title": "CCNA 48 (Vid #95–#96) — Security Fundamentals",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-18-1",
+     "itemId": "ccna49",
+     "track": "CCNA",
+     "title": "CCNA 49 (Vid #97–#98) — Port Security",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-19",
+   "date": "2027-01-19",
+   "slots": [
+    {
+     "id": "v1-2027-01-19-0",
+     "itemId": "ccna50",
+     "track": "CCNA",
+     "title": "CCNA 50 (Vid #99–#100) — DHCP Snooping",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-19-1",
+     "itemId": "ccna51",
+     "track": "CCNA",
+     "title": "CCNA 51 (Vid #101–#102) — DAI",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-20",
+   "date": "2027-01-20",
+   "slots": [
+    {
+     "id": "v1-2027-01-20-0",
+     "itemId": "ccna52",
+     "track": "CCNA",
+     "title": "CCNA 52 (Vid #103–#104) — LAN Architectures",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-20-1",
+     "itemId": "ccna53",
+     "track": "CCNA",
+     "title": "CCNA 53 (Vid #105–#106) — WAN Architectures",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-21",
+   "date": "2027-01-21",
+   "slots": [
+    {
+     "id": "v1-2027-01-21-0",
+     "itemId": "ccna54",
+     "track": "CCNA",
+     "title": "CCNA 54 (Vid #107–#108) — Virtualization / Cloud",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1320,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-21-1",
+     "itemId": "ccna55",
+     "track": "CCNA",
+     "title": "CCNA 55 (Vid #109–#110) — Wireless Principles",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1374,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-22",
+   "date": "2027-01-22",
+   "slots": [
+    {
+     "id": "v1-2027-01-22-0",
+     "itemId": "ccna56",
+     "track": "CCNA",
+     "title": "CCNA 56 (Vid #111–#112) — Wireless Architectures",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 840,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-22-1",
+     "itemId": "ccna57",
+     "track": "CCNA",
+     "title": "CCNA 57 (Vid #113–#114) — Wireless Security",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 935,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-22-2",
+     "itemId": "ccna58",
+     "track": "CCNA",
+     "title": "CCNA 58 (Vid #115–#116) — Wireless Config (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 989,
+     "dur": 41,
+     "credit": 51.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-22-3",
+     "itemId": "ccna58",
+     "track": "CCNA",
+     "title": "CCNA 58 (Vid #115–#116) — Wireless Config (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1075,
+     "dur": 3,
+     "credit": 3.75,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-22-4",
+     "itemId": "ccna59",
+     "track": "CCNA",
+     "title": "CCNA 59 (Vid #117–#118) — Automation Intro",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1157,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-22-5",
+     "itemId": "ccna60",
+     "track": "CCNA",
+     "title": "CCNA 60 (Vid #119–#120) — JSON, XML, YAML",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 1211,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-23",
+   "date": "2027-01-23",
+   "slots": [
+    {
+     "id": "v1-2027-01-23-0",
+     "itemId": "ccna61",
+     "track": "CCNA",
+     "title": "CCNA 61 (Vid #121–#122) — REST APIs",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 630,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-23-1",
+     "itemId": "ccna62",
+     "track": "CCNA",
+     "title": "CCNA 62 (Vid #123–#124) — SDN (Pt 1)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 684,
+     "dur": 36,
+     "credit": 45,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-23-2",
+     "itemId": "ccna62",
+     "track": "CCNA",
+     "title": "CCNA 62 (Vid #123–#124) — SDN (Pt 2)",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 765,
+     "dur": 8,
+     "credit": 10,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-23-3",
+     "itemId": "ccna63",
+     "track": "CCNA",
+     "title": "CCNA 63 (Vid #125–#126) — Ansible, Puppet & Chef",
+     "note": "Lecture + Packet Tracer Lab",
+     "at": 783,
+     "dur": 44,
+     "credit": 55,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-23-4",
+     "itemId": "ccna-mega",
+     "track": "CCNA",
+     "title": "CCNA Mega Lab (Capstone) (Pt 1)",
+     "note": "Full topology walkthrough",
+     "at": 837,
+     "dur": 53,
+     "credit": 66.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    },
+    {
+     "id": "v1-2027-01-23-5",
+     "itemId": "ccna-mega",
+     "track": "CCNA",
+     "title": "CCNA Mega Lab (Capstone) (Pt 2)",
+     "note": "Full topology walkthrough",
+     "at": 935,
+     "dur": 25,
+     "credit": 31.25,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  },
+  {
+   "id": "2027-01-24",
+   "date": "2027-01-24",
+   "slots": [
+    {
+     "id": "v1-2027-01-24-0",
+     "itemId": "ccna-mega",
+     "track": "CCNA",
+     "title": "CCNA Mega Lab (Capstone) (Pt 3)",
+     "note": "Full topology walkthrough",
+     "at": 1320,
+     "dur": 42,
+     "credit": 52.5,
+     "done": false,
+     "pinned": false,
+     "comment": "",
+     "mt": 0
+    }
+   ]
+  }
+ ]
+}

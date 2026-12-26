@@ -1,356 +1,316 @@
-/* Reusable scheduling, prayer-buffer & auto-reflow engine */
+/* Scheduling engine: pure functions, no DOM, no storage.
+ *
+ * Times inside a day are minutes from that day's midnight ("at") and may exceed 1440
+ * when a working window runs past midnight. Weekdays are 0 = Sunday .. 6 = Saturday.
+ */
 window.PlannerEngine = (function () {
-  var CCNA_TOPICS = [
-    "Network Devices","Interfaces & Cables","OSI & TCP/IP","Intro to CLI",
-    "Ethernet LAN Switching Pt 1","Ethernet LAN Switching Pt 2","IPv4 Addressing Pt 1","IPv4 Addressing Pt 2",
-    "Switch Interfaces","IPv4 Header","Static Routing","Life of a Packet",
-    "Subnetting Pt 1","Subnetting Pt 2","Subnetting Pt 3 (VLSM)","VLANs Pt 1",
-    "VLANs Pt 2","VLANs Pt 3","DTP & VTP","STP Pt 1",
-    "STP Pt 2","RSTP","EtherChannel","Dynamic Routing",
-    "RIP & EIGRP","OSPF Pt 1","OSPF Pt 2","OSPF Pt 3",
-    "FHRP","TCP & UDP","IPv6 Pt 1","IPv6 Pt 2",
-    "IPv6 Pt 3","Standard ACLs","Extended ACLs","CDP & LLDP",
-    "NTP","DNS","DHCP","SNMP",
-    "Syslog","SSH","FTP & TFTP","NAT Pt 1",
-    "NAT Pt 2 (PAT)","QoS Pt 1","QoS Pt 2","Security Fundamentals",
-    "Port Security","DHCP Snooping","DAI","LAN Architectures",
-    "WAN Architectures","Virtualization / Cloud","Wireless Principles","Wireless Architectures",
-    "Wireless Security","Wireless Config","Automation Intro","JSON, XML, YAML",
-    "REST APIs","SDN","Ansible, Puppet & Chef"
-  ];
+  var DAY = 1440;
+  var MAX_DAYS = 1095; // stop looking for free time after three years
+  var DONE_EPSILON = 3; // leftover 1x minutes that are only rounding noise
 
   function toMin(hhmm) {
-    var p = (hhmm || "00:00").split(":");
+    var p = String(hhmm || "00:00").split(":");
     return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
   }
 
-  /**
-   * Parses flexible duration syntax:
-   *   "45", "45m" -> 45
-   *   "2h", "1.5h" -> 120, 90
-   *   "1h 30m", "2h14m" -> 90, 134
-   *   "1:30", "2:14:19" -> 90, 134
-   */
-  function parseDuration(input) {
-    if (typeof input === "number" && isFinite(input)) return Math.max(5, Math.round(input));
+  function fmtTime(totalMin) {
+    var m = ((Math.round(totalMin) % DAY) + DAY) % DAY;
+    var h = Math.floor(m / 60), mi = m % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
+  }
+
+  /** Accepts 45, "45", "45m", "2h", "1.5h", "1h 30m", "1h30", "1:30", "2:14:19". Returns minutes (min 5). */
+  function parseDuration(input, fallback) {
+    var dflt = fallback === undefined ? 30 : fallback;
+    if (typeof input === "number") return isFinite(input) ? Math.max(5, Math.round(input)) : dflt;
     var s = String(input || "").trim().toLowerCase();
-    if (!s) return 30;
-    // HH:MM:SS or HH:MM
-    if (s.indexOf(":") !== -1) {
-      var parts = s.split(":").map(function (x) { return parseFloat(x) || 0; });
-      if (parts.length === 3) return Math.max(5, Math.round(parts[0] * 60 + parts[1] + parts[2] / 60));
-      if (parts.length === 2) return Math.max(5, Math.round(parts[0] * 60 + parts[1]));
+    var total, m;
+    if ((m = s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/))) {
+      total = +m[1] * 60 + +m[2] + (+m[3] || 0) / 60;
+    } else if ((m = s.match(/^(\d+(?:\.\d+)?)\s*h[a-z]*\s*(?:(\d+)\s*(?:m[a-z]*)?)?$/))) {
+      total = parseFloat(m[1]) * 60 + (+m[2] || 0);
+    } else if ((m = s.match(/^(\d+(?:\.\d+)?)\s*(?:m[a-z]*)?$/))) {
+      total = parseFloat(m[1]);
+    } else {
+      return dflt;
     }
-    // "1h 30m", "1.5h", "45m"
-    var hMatch = s.match(/(\d+(?:\.\d+)?)\s*h/);
-    var mMatch = s.match(/(\d+(?:\.\d+)?)\s*m/);
-    if (hMatch || mMatch) {
-      var total = (hMatch ? parseFloat(hMatch[1]) * 60 : 0) + (mMatch ? parseFloat(mMatch[1]) : 0);
-      return Math.max(5, Math.round(total));
-    }
-    var n = parseFloat(s);
-    return isFinite(n) ? Math.max(5, Math.round(n)) : 30;
+    return Math.max(5, Math.round(total));
   }
 
   function fmtDuration(mins) {
     var m = Math.max(0, Math.round(mins || 0));
     var h = Math.floor(m / 60), r = m % 60;
     if (h && r) return h + "h " + r + "m";
-    if (h) return h + "h";
-    return r + "m";
+    return h ? h + "h" : r + "m";
   }
 
-  function fmtTime(totalMin) {
-    var m = ((totalMin % 1440) + 1440) % 1440;
-    var h = Math.floor(m / 60), mi = m % 60;
-    return (h < 10 ? "0" : "") + h + ":" + (mi < 10 ? "0" : "") + mi;
-  }
-
-  function addDays(iso, delta) {
+  function isoToDate(iso) {
     var p = iso.split("-");
-    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + delta);
+    return new Date(+p[0], +p[1] - 1, +p[2]);
+  }
+  function dateToIso(d) {
     return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
   }
+  function addDays(iso, delta) {
+    var d = isoToDate(iso);
+    d.setDate(d.getDate() + delta);
+    return dateToIso(d);
+  }
+  function isoWeekday(iso) { return isoToDate(iso).getDay(); }
 
-  function isoWeekday(iso) {
-    var p = iso.split("-");
-    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10)).getDay();
+  function appliesOn(days, weekday) {
+    return !Array.isArray(days) || days.length === 0 || days.indexOf(weekday) !== -1;
   }
 
-  function prayerBlocks(rules) {
-    var buf = Math.max(0, parseInt(rules.prayerBuffer, 10) || 0);
-    return (rules.prayers || []).map(function (pr) {
-      var s = toMin(pr.time);
-      return { name: pr.name, start: s, end: s + buf };
-    }).sort(function (a, b) { return a.start - b.start; });
+  /** Working window for a date: the first matching exception wins, otherwise the weekly pattern. */
+  function dayPlan(iso, rules) {
+    var wd = isoWeekday(iso);
+    var src = null, label = "";
+    (rules.exceptions || []).some(function (x) {
+      if (iso < x.from || iso > x.to || !appliesOn(x.days, wd)) return false;
+      src = { on: !x.off, start: x.start, end: x.end, budget: x.budget };
+      label = x.name || "";
+      return true;
+    });
+    if (!src) src = rules.week[wd];
+    var start = toMin(src.start), end = toMin(src.end);
+    if (end <= start) end += DAY;
+    return { on: !!src.on, start: start, end: end, budget: src.budget, label: label };
   }
 
-  function skipPrayer(cursor, dur, blocks) {
+  /** Recurring busy blocks that touch a date, including ones spilling over either midnight. */
+  function blocksFor(iso, rules) {
+    var out = [];
+    [-1, 0, 1].forEach(function (off) {
+      var wd = isoWeekday(addDays(iso, off));
+      (rules.blocks || []).forEach(function (b) {
+        if (!(b.dur > 0) || !appliesOn(b.days, wd)) return;
+        var s = toMin(b.start) + off * DAY;
+        if (s + b.dur > 0) out.push({ name: b.name, start: s, end: s + b.dur, sameDay: off === 0 });
+      });
+    });
+    return out.sort(function (a, b) { return a.start - b.start; });
+  }
+
+  function slotsAround(iso, slotsByDate, gap, skip) {
+    var out = [];
+    [-1, 0, 1].forEach(function (off) {
+      (slotsByDate[addDays(iso, off)] || []).forEach(function (s) {
+        if (skip && skip(s)) return;
+        out.push({ start: s.at + off * DAY - gap, end: s.at + s.dur + off * DAY + gap });
+      });
+    });
+    return out;
+  }
+
+  /** First free stretch at or after cursor, or null when the window is used up. */
+  function nextFree(cursor, end, busy) {
     var moved = true;
-    var guard = 0;
-    while (moved && guard < 12) {
+    while (moved) {
       moved = false;
-      guard++;
-      for (var i = 0; i < blocks.length; i++) {
-        var b = blocks[i];
-        // If slot starts inside prayer window OR overlaps prayer window, push past buffer
-        if (cursor < b.end && (cursor + dur) > b.start) {
-          cursor = b.end;
-          moved = true;
-        }
-      }
+      busy.forEach(function (b) {
+        if (cursor >= b.start && cursor < b.end) { cursor = b.end; moved = true; }
+      });
     }
-    return cursor;
-  }
-
-  /**
-   * Auto-reflows a day's timeline starting from `changedIdx`:
-   * preserves each slot's duration, adds a 10m break between slots,
-   * and automatically jumps over any prayer + buffer window.
-   */
-  function reflowDay(day, changedIdx, rules, breakMin) {
-    var gap = typeof breakMin === "number" ? breakMin : 10;
-    var blocks = prayerBlocks(rules);
-    if (!day || !day.slots || changedIdx < 0 || changedIdx >= day.slots.length) return;
-    var first = day.slots[changedIdx];
-    var dur = Math.max(5, parseInt(first.dur, 10) || 30);
-    var cursor = skipPrayer(toMin(first.start), dur, blocks);
-    first.start = fmtTime(cursor);
-    first.end = fmtTime(cursor + dur);
-    first.dur = dur;
-    cursor = cursor + dur + gap;
-
-    for (var i = changedIdx + 1; i < day.slots.length; i++) {
-      var s = day.slots[i];
-      var sDur = Math.max(5, parseInt(s.dur, 10) || 30);
-      var sStart = skipPrayer(cursor, sDur, blocks);
-      s.start = fmtTime(sStart);
-      s.end = fmtTime(sStart + sDur);
-      s.dur = sDur;
-      cursor = sStart + sDur + gap;
-    }
-  }
-
-  function findNextFreeWindow(cursor, blocks, endOfDay) {
-    for (var i = 0; i < blocks.length; i++) {
-      var b = blocks[i];
-      if (cursor >= b.start && cursor < b.end) cursor = b.end;
-    }
-    if (cursor >= endOfDay) return null;
-    var limit = endOfDay;
-    for (var j = 0; j < blocks.length; j++) {
-      if (blocks[j].start > cursor && blocks[j].start < limit) {
-        limit = blocks[j].start;
-        break;
-      }
-    }
+    if (cursor >= end) return null;
+    var limit = end;
+    busy.forEach(function (b) { if (b.start > cursor && b.start < limit) limit = b.start; });
     return { start: cursor, end: limit };
   }
 
-  function buildDefaultQueue() {
-    var items = [
-      // Domain 1: Software Engineering (Rust first, then Design Patterns — no messy overlap)
-      { id: "r1", track: "Rust", title: "Rust R1 — Crash Course", min1x: 134, note: "Install rustup" },
-      { id: "r2", track: "Rust", title: "Rust R2 — Basics", min1x: 118, note: "02Basics/01_introduction.pptx" },
-      { id: "r3", track: "Rust", title: "Rust R3 — Ownership & Structs", min1x: 105, note: "02 Common Programming Concepts.pdf" },
-      { id: "r4", track: "Rust", title: "Rust R4 — Packages & Collections", min1x: 99, note: "03 Packages,Collections.pdf" },
-      { id: "dp1", track: "DP", title: "DP1 — SOLID, UML, PlantUML", min1x: 168, note: "01SOLID_UML_PlantUML/01_introduction.pptx" },
-      { id: "dp2", track: "DP", title: "DP2 — Creational Patterns", min1x: 169, note: "creational.mp4" },
-      { id: "dp3", track: "DP", title: "DP3 — Structural Patterns", min1x: 105, note: "02_Structural.pdf" },
-      { id: "dp4", track: "DP", title: "DP4 — Behavioural Patterns Pt 1", min1x: 126, note: "Part 1" },
-      { id: "dp5", track: "DP", title: "DP5 — Behavioural Patterns Pt 2", min1x: 143, note: "03_Behavioral.pptx" },
-      // Domain 2: Embedded / RTOS (Exact QNX course syllabus from Module 5 → Conclusion: 17h 15m)
-      { id: "qnx5", track: "QNX", title: "QNX 5 — QNX Interprocess Communication", min1x: 420, note: "Official est. ~7h (MsgSend/Receive/Reply, Pulses, Shared Mem)" },
-      { id: "qnx6", track: "QNX", title: "QNX 6 — Comparing QNX IPC Methods", min1x: 30, note: "Official est. ~30m" },
-      { id: "qnx7", track: "QNX", title: "QNX 7 — Introduction to Hardware Programming", min1x: 150, note: "Official est. ~2h 30m (MMIO, Interrupts, DMA)" },
-      { id: "qnx8", track: "QNX", title: "QNX 8 — Timers, Clocks and Timeouts", min1x: 120, note: "Official est. ~2h" },
-      { id: "qnx9", track: "QNX", title: "QNX 9 — Build a QNX Neutrino Boot/OS Image", min1x: 120, note: "Official est. ~2h" },
-      { id: "qnx10", track: "QNX", title: "QNX 10 — Introduction to Resource Managers", min1x: 180, note: "Official est. ~3h" },
-      { id: "qnx-end", track: "QNX", title: "QNX — Conclusion", min1x: 15, note: "Course wrap-up" }
-    ];
-    // Domain 3: Networking (CCNA runs cleanly in parallel with Software/QNX)
-    for (var i = 1; i <= 63; i++) {
-      items.push({
-        id: "ccna" + i,
-        track: "CCNA",
-        title: "CCNA " + i + " (Vid #" + (2 * i - 1) + "–#" + (2 * i) + ") — " + CCNA_TOPICS[i - 1],
-        min1x: 55,
-        note: "Lecture + Packet Tracer Lab"
-      });
-    }
-    items.push({ id: "ccna-mega", track: "CCNA", title: "CCNA Mega Lab (Capstone)", min1x: 150, note: "Full topology walkthrough" });
-    return items;
+  function rank(item) { return item.priority === "high" ? 0 : item.priority === "low" ? 2 : 1; }
+
+  function byDate(schedule) {
+    var map = {};
+    (schedule || []).forEach(function (d) { map[d.date] = (map[d.date] || []).concat(d.slots || []); });
+    return map;
   }
 
-  function defaultRules() {
-    return {
-      startDate: "2026-12-25",
-      vacEnd: "2027-01-03",
-      weeklyOffDays: [5, 6], // 5 = Friday, 6 = Saturday
-      vacStart: "10:30",
-      friStart: "14:00",
-      workStart: "22:00",
-      prayerBuffer: 45,
-      speed: 1.25,
-      vacBudget: 210,
-      workBudget: 95,
-      scheduleMode: "parallel", // "parallel" mixes tracks (e.g. Rust/DP + CCNA); "sequential" runs in order
-      alertMin: 10,
-      prayers: [
-        { name: "Fajr", time: "05:18" },
-        { name: "Dhuhr", time: "12:00" },
-        { name: "Asr", time: "14:50" },
-        { name: "Maghrib", time: "17:10" },
-        { name: "Isha", time: "18:32" }
-      ]
-    };
-  }
+  /**
+   * Builds (or rebuilds) the schedule.
+   * Finished and pinned slots of `oldSchedule` stay exactly where they are and count towards
+   * their task; everything else is laid out again from `opts.today` / `opts.nowMin` onwards.
+   * Returns { days, unscheduled: [{ id, title, mins }] }.
+   */
+  function generateSchedule(rules, queue, oldSchedule, opts) {
+    opts = opts || {};
+    var speed = Math.max(0.1, rules.speed || 1);
+    var gap = Math.max(0, rules.breakMin || 0);
+    var maxChunk = rules.maxChunk > 0 ? rules.maxChunk : Infinity;
+    var balanced = rules.mode === "balanced";
+    var known = {}, slots = {}, credit = {}, usedIds = {}, comments = {};
 
-  function isOffDay(iso, rules) {
-    if (rules.vacEnd && iso <= rules.vacEnd) return true;
-    var offDays = Array.isArray(rules.weeklyOffDays) ? rules.weeklyOffDays : [5, 6];
-    return offDays.indexOf(isoWeekday(iso)) !== -1;
-  }
-
-  function trackDomain(track) {
-    var t = (track || "").toLowerCase();
-    // Keep Rust -> DP -> QNX sequential inside the "systems" lane, paired cleanly with "network" (CCNA)!
-    if (t.indexOf("ccna") !== -1 || t.indexOf("net") !== -1) return "network";
-    if (t.indexOf("rust") !== -1 || t.indexOf("dp") !== -1 || t.indexOf("pattern") !== -1 || t.indexOf("qnx") !== -1) return "systems";
-    return t || "general";
-  }
-
-  function generateSchedule(rules, queue, oldSchedule) {
-    var doneByTitle = {}, commentByTitle = {};
-    if (Array.isArray(oldSchedule)) {
-      oldSchedule.forEach(function (d) {
-        (d.slots || []).forEach(function (s) {
-          if (s.done) doneByTitle[s.title] = true;
-          if (s.comment) commentByTitle[s.title] = s.comment;
-        });
-      });
-    }
-    var speed = Math.max(0.5, parseFloat(rules.speed) || 1.25);
-    var blocks = prayerBlocks(rules);
-    var mode = rules.scheduleMode || "parallel";
-    var MIN_CHUNK = 25; // Avoid messy 4-minute orphan slivers
-
-    var lanes = {};
-    var laneOrder = [];
-    queue.forEach(function (q) {
-      var dom = mode === "parallel" ? trackDomain(q.track) : "all";
-      if (!lanes[dom]) { lanes[dom] = []; laneOrder.push(dom); }
-      lanes[dom].push({
-        id: q.id, track: q.track || "General", domain: dom, title: q.title, note: q.note || "",
-        mins: Math.max(10, Math.round(parseDuration(q.min1x) / speed)),
-        part: 1, split: false
+    queue.forEach(function (q) { known[q.id] = q; });
+    (oldSchedule || []).forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        if (s.done || s.pinned) {
+          (slots[d.date] = slots[d.date] || []).push(JSON.parse(JSON.stringify(s)));
+          usedIds[s.id] = true;
+          if (s.itemId) credit[s.itemId] = (credit[s.itemId] || 0) + (s.credit || 0);
+        } else if (s.itemId && s.comment) {
+          (comments[s.itemId] = comments[s.itemId] || []).push(s.comment);
+        }
       });
     });
 
-    function totalRemaining() {
-      var n = 0;
-      laneOrder.forEach(function (l) { n += lanes[l].length; });
-      return n;
+    var lanes = [], laneByName = {};
+    queue.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) {
+      return rank(a.q) - rank(b.q) ||
+        (a.q.due || "9999").localeCompare(b.q.due || "9999") || a.i - b.i;
+    }).forEach(function (e) {
+      var left = e.q.min1x - (credit[e.q.id] || 0);
+      if (left <= DONE_EPSILON) return;
+      var name = balanced ? "$" + e.q.track : "$";
+      if (!laneByName[name]) lanes.push(laneByName[name] = { used: 0, items: [] });
+      laneByName[name].items.push({
+        q: e.q, rank: rank(e.q), left1x: left, mins: Math.max(5, Math.round(left / speed)), n: 0
+      });
+    });
+
+    /** Highest priority first; between equals, the category that has had the least time so far. */
+    function pickLane() {
+      var best = null;
+      lanes.forEach(function (l) {
+        if (!l.items.length) return;
+        if (!best || l.items[0].rank < best.items[0].rank ||
+            (l.items[0].rank === best.items[0].rank && l.used < best.used)) best = l;
+      });
+      return best;
     }
-    function nextLaneItem(dom) {
-      if (lanes[dom] && lanes[dom].length > 0) return lanes[dom][0];
-      for (var i = 0; i < laneOrder.length; i++) {
-        if (lanes[laneOrder[i]].length > 0) return lanes[laneOrder[i]][0];
-      }
-      return null;
-    }
 
-    var days = [];
-    var curDate = rules.startDate || "2026-12-25";
-    var guard = 0;
-    while (totalRemaining() > 0 && guard < 220) {
-      guard++;
-      var isVac = isOffDay(curDate, rules);
-      var isFri = isoWeekday(curDate) === 5;
-      var startMin = isVac ? toMin(isFri ? rules.friStart : rules.vacStart) : toMin(rules.workStart);
-      var budget = Math.max(25, parseInt(isVac ? rules.vacBudget : rules.workBudget, 10) || 95);
-      var endOfDay = Math.min(startMin + 420, 1440 + 180);
-      var cursor = startMin, used = 0, slots = [], slotIdx = 0;
+    var date = rules.startDate;
+    if (opts.today && opts.today > date) date = opts.today;
 
-      // On parallel off-days: first half focuses on Systems/Coding (Rust->DP->QNX), second half on Networking (CCNA)
-      // On workdays: clean single-lane focus (alternate lane day-by-day so nothing feels tangled)
-      var primaryLane = laneOrder[0];
-      var secondaryLane = laneOrder.length > 1 ? laneOrder[1] : laneOrder[0];
-      var dayLane = (days.length % 2 === 0) ? primaryLane : secondaryLane;
+    for (var guard = 0; guard < MAX_DAYS && pickLane(); guard++, date = addDays(date, 1)) {
+      var plan = dayPlan(date, rules);
+      if (!plan.on || !(plan.budget > 0)) continue;
+      var busy = blocksFor(date, rules).concat(slotsAround(date, slots, gap));
+      var used = (slots[date] || []).reduce(function (a, s) { return a + (s.itemId ? s.dur : 0); }, 0);
+      var minChunk = Math.min(rules.minChunk || 5, plan.budget, maxChunk);
+      var cursor = plan.start;
+      if (date === opts.today && opts.nowMin > cursor) cursor = Math.ceil(opts.nowMin / 5) * 5;
 
-      while (totalRemaining() > 0 && used < budget) {
-        var win = findNextFreeWindow(cursor, blocks, endOfDay);
+      var lane;
+      while ((lane = pickLane())) {
+        var item = lane.items[0];
+        var need = Math.min(minChunk, item.mins);
+        var budgetLeft = plan.budget - used;
+        if (budgetLeft < need) break;
+        var win = nextFree(cursor, plan.end, busy);
         if (!win) break;
-        var winLen = win.end - win.start;
-        if (winLen < MIN_CHUNK) { cursor = win.end; continue; }
+        var room = win.end - win.start;
+        var take = Math.min(item.mins, room, budgetLeft, maxChunk);
+        var rest = item.mins - take;
+        if (rest > 0 && rest < minChunk) {
+          // Never leave a tiny leftover: stretch slightly to finish, or hand some time to the next session.
+          if (item.mins <= room && item.mins <= budgetLeft + minChunk) take = item.mins;
+          else if (item.mins - minChunk >= minChunk) take = item.mins - minChunk;
+        }
+        if (take < need) { cursor = win.end; continue; }
 
-        var chosenLane = dayLane;
-        if (mode === "parallel" && isVac) {
-          chosenLane = (used < budget * 0.58) ? primaryLane : secondaryLane;
-        }
-        var item = nextLaneItem(chosenLane);
-        if (!item) break;
-        var allowed = Math.min(winLen, budget - used);
-        if (allowed < MIN_CHUNK) {
-          if (used > 0) break;
-          allowed = Math.min(winLen, item.mins);
-        }
-
-        // Don't leave a tiny <25m sliver behind — finish the item now if close
-        var take = Math.min(item.mins, allowed);
-        if (item.mins - take > 0 && item.mins - take < MIN_CHUNK) {
-          if (item.mins <= winLen && item.mins <= (budget - used + 20)) {
-            take = item.mins;
-          }
-        }
-        if (take < MIN_CHUNK && item.mins >= MIN_CHUNK) {
-          cursor = win.end;
-          continue;
-        }
-
-        var isFull = take >= item.mins && !item.split;
-        var label = isFull ? item.title : item.title + " (Pt " + item.part + ")";
-        slots.push({
-          id: curDate + "-" + (slotIdx++),
-          start: fmtTime(win.start),
-          end: fmtTime(win.start + take),
-          dur: take,
-          track: item.track,
-          title: label,
-          note: item.note,
-          done: !!doneByTitle[label] || (isFull && !!doneByTitle[item.title]),
-          comment: commentByTitle[label] || ""
+        var id;
+        do { id = item.q.id + "~" + (++item.n); } while (usedIds[id]);
+        usedIds[id] = true;
+        var finishes = take >= item.mins;
+        var got = finishes ? item.left1x : Math.round(take * speed * 100) / 100;
+        (slots[date] = slots[date] || []).push({
+          id: id, itemId: item.q.id, track: item.q.track, title: item.q.title, note: item.q.note || "",
+          at: win.start, dur: take, credit: got, done: false, pinned: false,
+          comment: (comments[item.q.id] || []).shift() || "", mt: 0
         });
-        cursor = win.start + take + 10;
+        cursor = win.start + take + gap;
         used += take;
-        if (take >= item.mins) {
-          lanes[item.domain].shift();
-        } else {
-          item.mins -= take;
-          item.part += 1;
-          item.split = true;
-        }
+        lane.used += take;
+        if (finishes) lane.items.shift();
+        else { item.mins -= take; item.left1x -= got; }
       }
-      if (slots.length > 0) {
-        days.push({ id: "d" + (days.length + 1), date: curDate, isVac: isVac, isFri: isFri, slots: slots });
-      }
-      curDate = addDays(curDate, 1);
     }
-    return days;
+
+    var days = Object.keys(slots).sort().map(function (d) {
+      return { id: d, date: d, slots: sortSlots(slots[d]) };
+    });
+    labelParts(days, known, comments);
+
+    var unscheduled = [];
+    lanes.forEach(function (l) {
+      l.items.forEach(function (it) { unscheduled.push({ id: it.q.id, title: it.q.title, mins: it.mins }); });
+    });
+    return { days: days, unscheduled: unscheduled };
+  }
+
+  function sortSlots(list) { return list.sort(function (a, b) { return a.at - b.at; }); }
+
+  /** Refreshes slot text from the task list, numbers split tasks, and keeps leftover comments. */
+  function labelParts(days, known, comments) {
+    var groups = {};
+    days.forEach(function (d) {
+      d.slots.forEach(function (s) {
+        if (s.itemId && known[s.itemId]) (groups[s.itemId] = groups[s.itemId] || []).push(s);
+      });
+    });
+    Object.keys(groups).forEach(function (id) {
+      var q = known[id], g = groups[id];
+      g.forEach(function (s, i) {
+        s.title = q.title + (g.length > 1 ? " (" + (i + 1) + "/" + g.length + ")" : "");
+        s.track = q.track;
+        s.note = q.note || "";
+      });
+      var extra = comments[id] || [];
+      if (extra.length) {
+        var last = g[g.length - 1];
+        last.comment = [last.comment].concat(extra).filter(Boolean).join(" · ");
+      }
+    });
+  }
+
+  /**
+   * After a manual edit of `changed`, lays out the unfinished, unpinned slots that follow it,
+   * keeping durations and avoiding busy blocks, pinned slots and finished slots.
+   */
+  function reflowDay(schedule, day, changed, rules) {
+    var gap = Math.max(0, rules.breakMin || 0);
+    sortSlots(day.slots);
+    var later = day.slots.slice(day.slots.indexOf(changed) + 1).filter(function (s) { return !s.done && !s.pinned; });
+    var busy = blocksFor(day.date, rules).concat(
+      slotsAround(day.date, byDate(schedule), gap, function (s) { return later.indexOf(s) !== -1; }));
+    var cursor = changed.at + changed.dur + gap;
+    later.forEach(function (s) {
+      var win = nextFree(cursor, Infinity, busy);
+      while (win.end - win.start < s.dur) win = nextFree(win.end, Infinity, busy);
+      s.at = win.start;
+      cursor = s.at + s.dur + gap;
+    });
+    sortSlots(day.slots);
+  }
+
+  /** Unfinished, unpinned slots whose end has passed. */
+  function missedSlots(schedule, today, nowMin) {
+    var out = [];
+    (schedule || []).forEach(function (d) {
+      var off = d.date === today ? 0 : d.date === addDays(today, -1) ? DAY : null;
+      d.slots.forEach(function (s) {
+        if (s.done || s.pinned || d.date > today) return;
+        if (off === null || s.at + s.dur <= nowMin + off) out.push(s);
+      });
+    });
+    return out;
+  }
+
+  /** Tasks whose last unfinished session falls after their due date. */
+  function lateItems(schedule, queue) {
+    var finish = {};
+    (schedule || []).forEach(function (d) {
+      d.slots.forEach(function (s) { if (!s.done && s.itemId) finish[s.itemId] = d.date; });
+    });
+    return queue.filter(function (q) { return q.due && finish[q.id] && finish[q.id] > q.due; })
+      .map(function (q) { return { id: q.id, title: q.title, due: q.due, finish: finish[q.id] }; });
   }
 
   return {
-    toMin: toMin,
-    fmtTime: fmtTime,
-    parseDuration: parseDuration,
-    fmtDuration: fmtDuration,
-    addDays: addDays,
-    isoWeekday: isoWeekday,
-    isOffDay: isOffDay,
-    prayerBlocks: prayerBlocks,
-    reflowDay: reflowDay,
-    buildDefaultQueue: buildDefaultQueue,
-    defaultRules: defaultRules,
-    generateSchedule: generateSchedule
+    toMin: toMin, fmtTime: fmtTime, parseDuration: parseDuration, fmtDuration: fmtDuration,
+    isoToDate: isoToDate, dateToIso: dateToIso, addDays: addDays, isoWeekday: isoWeekday,
+    dayPlan: dayPlan, blocksFor: blocksFor, sortSlots: sortSlots,
+    generateSchedule: generateSchedule, reflowDay: reflowDay,
+    missedSlots: missedSlots, lateItems: lateItems
   };
 })();

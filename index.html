@@ -2,185 +2,160 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="StudyPlan" />
+  <meta name="apple-mobile-web-app-title" content="Planner" />
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%230b1120'/%3E%3Ccircle cx='256' cy='256' r='140' fill='%2338bdf8' opacity='0.2'/%3E%3Cpath d='M256 120v136l96 56' stroke='%2338bdf8' stroke-width='32' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='256' cy='256' r='180' stroke='%2334d399' stroke-width='24' fill='none' stroke-dasharray='30 15'/%3E%3C/svg%3E" />
-  <title>Study Planner</title>
+  <link rel="icon" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Time Planner</title>
   <link rel="stylesheet" href="frontend/styles.css" />
 </head>
 <body>
 
-<div class="topbar">
+<header class="topbar">
   <div class="topbar-inner">
-    <div class="brand">
-      <div class="brand-dot"></div>
-      <h1>Study Planner</h1>
-      <span id="syncPill" class="badge badge-warn">Local</span>
-    </div>
-    <div class="top-actions no-print">
-      <button class="btn btn-sm" id="themeBtn" onclick="toggleTheme()">Light</button>
-      <button class="btn btn-sm btn-green" onclick="downloadICS()">Calendar (.ics)</button>
-    </div>
+    <h1>Time Planner</h1>
+    <span id="syncPill" class="badge badge-info">On this device</span>
+    <button class="btn btn-sm no-print" id="themeBtn" data-action="theme">Light</button>
   </div>
-</div>
+</header>
 
-<div class="container">
-  <div class="nav-tabs no-print">
-    <button class="tab-btn active" data-tab="today" onclick="switchTab('today')">Today</button>
-    <button class="tab-btn" data-tab="schedule" onclick="switchTab('schedule')">Schedule</button>
-    <button class="tab-btn" data-tab="rules" onclick="switchTab('rules')">Planner &amp; Prayers</button>
-    <button class="tab-btn" data-tab="sync" onclick="switchTab('sync')">Sync &amp; Data</button>
-  </div>
+<main class="container">
+  <nav class="nav-tabs no-print">
+    <button class="active" data-tab="today">Today</button>
+    <button data-tab="schedule">Schedule</button>
+    <button data-tab="planner">Planner</button>
+    <button data-tab="data">Data</button>
+  </nav>
 
-  <div class="stats-grid">
-    <div class="stat"><div class="val" id="statSlots">0/0</div><div class="lbl">Sprints Done</div></div>
-    <div class="stat"><div class="val" id="statDays">0/0</div><div class="lbl">Days Complete</div></div>
-    <div class="stat"><div class="val" id="statHours">0h</div><div class="lbl">Remaining Time</div></div>
-    <div class="stat"><div class="val" id="statFinish">—</div><div class="lbl">Finish Date</div></div>
-  </div>
-
-  <div class="card">
-    <div class="progress-meta">
-      <span>Overall Progress</span>
-      <span id="progressLabel">0%</span>
-    </div>
-    <div class="bar"><div class="bar-fill" id="progressBar"></div></div>
-  </div>
+  <div id="banners" class="no-print"></div>
 
   <section id="tab-today" class="panel active">
+    <div class="card no-print">
+      <form id="quickAdd" class="row">
+        <input type="text" id="quickInput" class="grow" aria-label="Add a task" autocomplete="off" placeholder="Add a task, e.g. Write report 1h 30m #work" />
+        <button class="btn btn-primary">Add task</button>
+      </form>
+      <div class="muted hint">Optional: <code>1h 30m</code> length, <code>#category</code>, <code>!high</code> or <code>!low</code>, <code>due:2027-01-31</code></div>
+      <details class="more">
+        <summary>Add an event at a fixed time</summary>
+        <form id="eventForm" class="row">
+          <input type="text" id="eventTitle" class="grow" aria-label="Event" placeholder="Event" required />
+          <input type="date" id="eventDate" aria-label="Date" required />
+          <input type="time" id="eventTime" aria-label="Start time" value="10:00" required />
+          <input type="text" id="eventDur" class="w-dur" aria-label="Length" value="1h" />
+          <button class="btn">Add event</button>
+        </form>
+      </details>
+    </div>
     <div id="todayContent"></div>
+    <div id="overview" class="card" hidden>
+      <div class="stats">
+        <div><strong id="statDone"></strong><span>sessions done</span></div>
+        <div><strong id="statWeek"></strong><span>next 7 days</span></div>
+        <div><strong id="statLeft"></strong><span>left in total</span></div>
+        <div><strong id="statFinish"></strong><span>last session</span></div>
+      </div>
+      <div class="progress"><div class="bar"><div id="progressBar"></div></div><span id="progressLabel"></span></div>
+    </div>
     <div class="card">
-      <h3>Quick Notes</h3>
-      <textarea id="generalNotes" placeholder="Key takeaways, timestamp bookmarks, or blockers... (auto-saved &amp; synced)"></textarea>
+      <h2><label for="generalNotes">Notes</label></h2>
+      <textarea id="generalNotes" placeholder="Saved as you type"></textarea>
     </div>
   </section>
 
   <section id="tab-schedule" class="panel">
-    <div class="filter-row no-print">
-      <input type="text" id="searchInput" placeholder="Search topic, video #, date..." style="flex:1 1 180px;" oninput="renderSchedule()" />
-      <select id="filterMode" onchange="renderSchedule()">
-        <option value="all">All Days</option>
-        <option value="pending">Incomplete Only</option>
-        <option value="done">Completed Only</option>
+    <div class="row no-print">
+      <input type="text" id="searchInput" class="grow" aria-label="Search sessions" placeholder="Search tasks, categories, dates" />
+      <select id="filterMode" aria-label="Show">
+        <option value="all">All sessions</option>
+        <option value="pending">To do</option>
+        <option value="done">Done</option>
       </select>
-      <button class="btn btn-sm" onclick="expandAllDays(true)">Expand All</button>
-      <button class="btn btn-sm" onclick="expandAllDays(false)">Collapse All</button>
+      <button class="btn" data-action="expand">Expand all</button>
+      <button class="btn" data-action="collapse">Collapse all</button>
     </div>
     <div id="scheduleList"></div>
   </section>
 
-  <section id="tab-rules" class="panel">
+  <section id="tab-planner" class="panel">
     <div class="card">
-      <h2>Daily Timing Rules (Single Source of Truth)</h2>
-      <div class="muted">Changing any rule and pressing <strong>Rebuild Schedule</strong> regenerates every sprint around all prayer buffers.</div>
-      <div class="grid-2" style="margin-top:12px;">
-        <label class="muted">Start Date<br /><input type="date" id="ruleStartDate" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Vacation Ends (inclusive)<br /><input type="date" id="ruleVacEnd" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Vacation Start (Sat–Thu)<br /><input type="time" id="ruleVacStart" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Vacation Friday Start<br /><input type="time" id="ruleFriStart" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">After-Work Start<br /><input type="time" id="ruleWorkStart" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Prayer Buffer (min after prayer)<br /><input type="number" id="rulePrayerBuf" min="0" max="120" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Playback Speed<br /><input type="number" id="ruleSpeed" step="0.05" min="0.5" max="3" style="width:100%; margin-top:4px;" /></label>
-        <label class="muted">Vacation / Workday Budget (min)<br />
-          <div style="display:flex; gap:6px; margin-top:4px;">
-            <input type="number" id="ruleVacBudget" min="30" max="600" style="width:50%;" />
-            <input type="number" id="ruleWorkBudget" min="30" max="360" style="width:50%;" />
-          </div>
-        </label>
-        <label class="muted">Scheduling Mode<br />
-          <select id="ruleMode" style="width:100%; margin-top:4px;">
-            <option value="parallel">Parallel Mix (alternate tracks on off-days)</option>
-            <option value="sequential">Sequential (one track at a time)</option>
-          </select>
-        </label>
-        <div class="muted">Weekly Off Days (all year)<br />
-          <div id="weeklyOffPicker" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;"></div>
-        </div>
-      </div>
+      <div class="card-head"><h2>Tasks</h2><button class="btn btn-sm" data-action="addTask">Add task</button></div>
+      <p class="muted">High priority goes first, then the earliest due date, then the order here. Estimates accept <code>90m</code>, <code>1.5h</code>, <code>1h 30m</code> or <code>1:30</code>.</p>
+      <datalist id="trackList"></datalist>
+      <div id="queueEditor"></div>
     </div>
-
     <div class="card">
-      <h2>Five Daily Prayer Times (Blocked + Buffer)</h2>
-      <div class="muted">Defaulted to Cairo, Egypt (late Dec / Jan avg). Editable anytime.</div>
-      <div id="prayerEditor" style="margin-top:10px;"></div>
+      <div class="card-head"><h2>Weekly hours</h2><select id="templateSelect" aria-label="Weekly hours template"></select></div>
+      <p class="muted">When you are available, and how much of that time to fill. An end time before the start runs past midnight.</p>
+      <div id="weekEditor"></div>
     </div>
-
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          <h2>Tracks &amp; Items (Generic Queue)</h2>
-          <div class="muted">Add or remove any future course/project — accepts <code>90m</code>, <code>1.5h</code>, <code>1h 30m</code>, or <code>1:30</code> at <strong>1.0x</strong>.</div>
-        </div>
-        <button class="btn btn-sm btn-green" onclick="addQueueItem()">+ Add Item</button>
-      </div>
-      <div id="queueEditor" style="margin-top:10px;"></div>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;">
-        <button class="btn btn-primary" onclick="rebuildFromRules()">Rebuild Schedule (Respects Prayers)</button>
-        <button class="btn" onclick="newEmptyPlan()">Start New Empty Plan</button>
-        <button class="btn btn-danger" onclick="resetDefaults()">Reset to Default Study Plan</button>
-      </div>
-      <div class="note-box warn">Rebuilding preserves completed checkboxes with matching titles.</div>
+      <div class="card-head"><h2>Busy times</h2>
+        <div class="row"><select id="presetSelect" aria-label="Busy time presets"></select><button class="btn btn-sm" data-action="addBlock">Add</button></div></div>
+      <p class="muted">Repeating times to keep free, such as meals, commutes or prayers. No weekday selected means every day.</p>
+      <div id="blockEditor"></div>
     </div>
+    <div class="card">
+      <div class="card-head"><h2>Holidays and exceptions</h2><button class="btn btn-sm" data-action="addException">Add</button></div>
+      <p class="muted">Dates with different hours, or none. If several match a day, the first one applies.</p>
+      <div id="exceptionEditor"></div>
+    </div>
+    <div class="card">
+      <h2>Planning rules</h2>
+      <div id="planFields" class="grid"></div>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" data-action="replan">Update schedule</button>
+      <button class="btn btn-danger" data-action="newPlan">Clear tasks and schedule</button>
+    </div>
+    <p class="muted">Updating keeps finished and pinned sessions and lays out the rest from now on.</p>
   </section>
 
-  <section id="tab-sync" class="panel">
+  <section id="tab-data" class="panel">
     <div class="card">
-      <h2>Live Cloud Sync (Windows ↔ iPhone via Firebase Firestore)</h2>
-      <div class="muted">Uses monotonic revision numbers (<code>rev</code>) — immune to PC/iPhone clock drift.</div>
-      <div class="grid-2" style="margin-top:12px;">
-        <label class="muted">Sync Room ID<br /><input type="text" id="syncRoomInput" placeholder="e.g. abdel-study-2027" style="width:100%; margin-top:4px;" /></label>
-        <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-green" onclick="connectSync()">Connect &amp; Sync</button>
-          <button class="btn" onclick="forcePush()">Push Now</button>
-          <button class="btn" onclick="forcePull()">Pull Now</button>
-          <button class="btn btn-danger" onclick="disconnectSync()">Disconnect</button>
-        </div>
+      <h2>Calendar and backup</h2>
+      <div class="row">
+        <button class="btn" data-action="ics">Export to calendar (.ics)</button>
+        <label class="check">Remind me <input type="number" id="calAlertMin" class="w-dur" min="0" max="10080" /> minutes before</label>
       </div>
-      <div style="margin-top:10px;">
-        <label class="muted">Firebase Config JSON (double quotes around keys, <code>.com</code> on authDomain)</label>
-        <textarea id="firebaseCfgInput" style="font-family:ui-monospace,monospace; font-size:0.78rem; margin-top:4px;" placeholder='{"apiKey":"...","authDomain":"study-plan-asameh.firebaseapp.com","projectId":"study-plan-asameh"}'></textarea>
-      </div>
-      <div id="syncDiag" class="diag-line">Status: Local only (not connected to Firebase yet).</div>
-    </div>
-
-    <div class="card">
-      <h2>Calendar &amp; Backup</h2>
-      <div class="grid-2" style="margin-top:10px;">
-        <label class="muted">iPhone Calendar Alert (min before)<br /><input type="number" id="calAlertMin" min="0" max="120" style="width:120px; margin-top:4px;" onchange="saveAlertMin()" /></label>
-        <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-green" onclick="downloadICS()">Export Calendar (.ics)</button>
-          <button class="btn" onclick="exportJSON()">Export Backup (.json)</button>
-          <button class="btn" onclick="document.getElementById('importFile').click()">Import (.json)</button>
-          <input type="file" id="importFile" accept=".json,application/json" style="display:none;" />
-          <button class="btn" onclick="window.print()">Print / PDF</button>
-        </div>
+      <div class="row">
+        <button class="btn" data-action="exportJson">Export backup (.json)</button>
+        <button class="btn" data-action="importJson">Import backup</button>
+        <button class="btn" data-action="print">Print</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
       </div>
     </div>
-
     <div class="card">
-      <h2>Key Links</h2>
-      <ul style="margin:6px 0 0; padding-left:18px; font-size:0.86rem; line-height:1.8;">
-        <li><a href="https://www.youtube.com/playlist?list=PLxbwE86jKRgMpuZuLBivzlM8s2Dk5lXBQ" target="_blank" rel="noopener">Jeremy's IT Lab — CCNA v1.1 200-301 Playlist</a></li>
-        <li><a href="https://doc.rust-lang.org/book/" target="_blank" rel="noopener">The Rust Book</a> · <a href="https://github.com/rust-lang/rustlings" target="_blank" rel="noopener">Rustlings</a></li>
-        <li><a href="https://refactoring.guru/design-patterns" target="_blank" rel="noopener">Refactoring.Guru</a> · <a href="https://rust-unofficial.github.io/patterns/" target="_blank" rel="noopener">Rust Design Patterns</a></li>
-        <li><a href="https://www.netacad.com/cisco-packet-tracer" target="_blank" rel="noopener">Packet Tracer</a> · <a href="https://learningnetwork.cisco.com/s/ccna-exam-topics" target="_blank" rel="noopener">CCNA Exam Topics</a> · <a href="https://apps.ankiweb.net/" target="_blank" rel="noopener">Anki</a></li>
-      </ul>
+      <h2>Sync between devices (optional)</h2>
+      <p class="muted">Everything works without this. To sync, use your own Firebase project and the same room ID on each device. Setup steps are in the README.</p>
+      <label class="field"><span>Room ID</span><input type="text" id="syncRoomInput" placeholder="something hard to guess" /></label>
+      <label class="field"><span>Firebase config (JSON)</span>
+        <textarea id="firebaseCfgInput" class="mono" placeholder='{"apiKey":"...","authDomain":"my-app.firebaseapp.com","projectId":"my-app"}'></textarea></label>
+      <div class="row">
+        <button class="btn btn-primary" data-action="connect">Connect</button>
+        <button class="btn" data-action="pushNow">Push now</button>
+        <button class="btn" data-action="pullNow">Pull now</button>
+        <button class="btn btn-danger" data-action="disconnect">Disconnect</button>
+      </div>
+      <div id="syncDiag" class="muted mono">Not connected. Your plan is saved on this device only.</div>
     </div>
   </section>
-</div>
+</main>
 
-<div class="bottom-nav no-print">
-  <button class="active" data-tab="today" onclick="switchTab('today')">Today</button>
-  <button data-tab="schedule" onclick="switchTab('schedule')">Schedule</button>
-  <button data-tab="rules" onclick="switchTab('rules')">Planner</button>
-  <button data-tab="sync" onclick="switchTab('sync')">Sync</button>
-</div>
+<nav class="bottom-nav no-print">
+  <button class="active" data-tab="today">Today</button>
+  <button data-tab="schedule">Schedule</button>
+  <button data-tab="planner">Planner</button>
+  <button data-tab="data">Data</button>
+</nav>
+<div id="toast" class="toast no-print" role="status"></div>
 
 <script src="frontend/scheduler.js"></script>
+<script src="frontend/store.js"></script>
 <script src="frontend/app.js"></script>
 </body>
 </html>
