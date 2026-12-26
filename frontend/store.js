@@ -3,7 +3,7 @@
 window.PlannerStore = (function () {
   var E = window.PlannerEngine;
   var ALL = [0, 1, 2, 3, 4, 5, 6];
-  var VERSION = 3;
+  var VERSION = 4;
   var seq = 0;
 
   function uid(prefix) {
@@ -30,7 +30,7 @@ window.PlannerStore = (function () {
   function emptyState(today) {
     return {
       version: VERSION, planId: uid("p"), rev: 0, updatedAt: 0, notes: "", notesMt: 0, dirty: false,
-      rules: defaultRules(today), queue: [], schedule: []
+      rules: defaultRules(today), stories: [], queue: [], schedule: []
     };
   }
 
@@ -86,10 +86,10 @@ window.PlannerStore = (function () {
     return {
       id: str(q.id), track: str(q.track).trim() || "General", title: str(q.title, "Untitled"), kind: str(q.kind, "task") || "task",
       min1x: E.parseDuration(q.min1x), note: str(q.note), link: /^https?:\/\//i.test(link) ? link : "",
-      priority: q.priority === "high" || q.priority === "low" ? q.priority : "normal",
-      due: isIso(q.due) ? q.due : "", from: isIso(q.from) ? q.from : ""
+      priority: priority(q.priority), due: isIso(q.due) ? q.due : "", from: isIso(q.from) ? q.from : "", storyId: str(q.storyId)
     };
   }
+  function priority(v) { return v === "high" || v === "low" ? v : "normal"; }
 
   /* One step per format change: MIGRATIONS[n] turns a version n state into version n + 1. */
   var MIGRATIONS = {
@@ -99,6 +99,12 @@ window.PlannerStore = (function () {
       s.version = 3;
       s.rules = s.rules || {};
       s.rules.auto = false; // existing plans only move when asked to
+      return s;
+    },
+    3: function (old) { // stories were added
+      var s = clone(old);
+      s.version = 4;
+      s.stories = [];
       return s;
     }
   };
@@ -139,13 +145,20 @@ window.PlannerStore = (function () {
       })
     };
 
-    var seen = {};
+    var seen = {}, storyIds = {};
+    var stories = list(raw.stories).filter(function (s) { return str(s.id) && !storyIds["$" + s.id] && (storyIds["$" + s.id] = true); }).map(function (s) {
+      return {
+        id: str(s.id), title: str(s.title, "Untitled"), track: str(s.track).trim() || "General", note: str(s.note),
+        priority: priority(s.priority), due: isIso(s.due) ? s.due : "", from: isIso(s.from) ? s.from : ""
+      };
+    });
     var queue = list(raw.queue).map(function (q) {
       var id = str(q.id);
       if (!id || seen["$" + id]) id = uid("t");
       seen["$" + id] = true;
       var t = cleanTask(q);
       t.id = id;
+      if (!storyIds["$" + t.storyId]) t.storyId = "";
       return t;
     });
 
@@ -169,7 +182,7 @@ window.PlannerStore = (function () {
 
     return {
       version: VERSION, planId: str(raw.planId) || uid("p"), rev: num(raw.rev, 0, 0, 1e12), updatedAt: num(raw.updatedAt, 0, 0, 1e15),
-      notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, rules: rules, queue: queue,
+      notes: str(raw.notes), notesMt: num(raw.notesMt, 0, 0, 1e15), dirty: !!raw.dirty, rules: rules, stories: stories, queue: queue,
       schedule: Object.keys(days).sort().map(function (k) { return days[k]; })
     };
   }
@@ -236,6 +249,48 @@ window.PlannerStore = (function () {
       },
       queue: queue, schedule: schedule
     };
+  }
+
+  // --- Stories: a big goal whose steps are ordinary tasks with its storyId ---
+  /** Tasks as the scheduler should see them: steps take over their story's dates and priority unless they set their own. */
+  function planQueue(state) {
+    var byId = {};
+    state.stories.forEach(function (s) { byId[s.id] = s; });
+    return state.queue.map(function (q) {
+      var s = byId[q.storyId];
+      if (!s) return q;
+      return Object.assign({}, q, {
+        due: q.due || s.due, from: q.from > s.from ? q.from : s.from, priority: q.priority === "normal" ? s.priority : q.priority
+      });
+    });
+  }
+  /** Progress of one story: { steps, stepsDone, mins, minsDone, finish }. */
+  function storyProgress(state, id) {
+    var credit = {}, p = { steps: 0, stepsDone: 0, mins: 0, minsDone: 0, finish: "" };
+    var mine = state.queue.filter(function (q) { return q.storyId === id; });
+    mine.forEach(function (q) { credit[q.id] = 0; });
+    state.schedule.forEach(function (d) {
+      d.slots.forEach(function (s) {
+        if (credit[s.itemId] === undefined) return;
+        if (s.done) credit[s.itemId] += s.credit; else p.finish = d.date;
+      });
+    });
+    mine.forEach(function (q) {
+      p.steps++;
+      p.mins += q.min1x;
+      p.minsDone += Math.min(q.min1x, credit[q.id]);
+      if (credit[q.id] >= q.min1x - 3) p.stepsDone++;
+    });
+    return p;
+  }
+  /** Splits a total into equal steps of at least 5 minutes that add up exactly; returns quick-add lines. */
+  function splitEvenly(total, parts) {
+    parts = Math.max(1, Math.min(200, Math.floor(total / 5), Math.round(parts) || 1));
+    var out = [];
+    for (var i = 0; i < parts; i++) {
+      out.push("Part " + (i + 1) + " " + E.fmtDuration(Math.round(total * (i + 1) / parts) - Math.round(total * i / parts)).replace(" ", ""));
+    }
+    return out;
   }
 
   // --- Sync ---
@@ -346,6 +401,6 @@ window.PlannerStore = (function () {
 
   return {
     TEMPLATES: TEMPLATES, uid: uid, clone: clone, defaultRules: defaultRules, emptyState: emptyState,
-    presetBlocks: presetBlocks, newTask: newTask, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
+    presetBlocks: presetBlocks, newTask: newTask, planQueue: planQueue, storyProgress: storyProgress, splitEvenly: splitEvenly, parseDate: parseDate, normalize: normalize, merge: merge, parseQuickAdd: parseQuickAdd, toICS: toICS
   };
 })();

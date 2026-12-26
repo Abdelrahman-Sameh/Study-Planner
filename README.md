@@ -9,6 +9,7 @@ Open it at `https://abdelrahman-sameh.github.io/Study-Planner/`, or run it local
 - **Automatic scheduling:** each task gets the next free time, split into sessions where needed, with breaks between them.
 - **Your availability:** hours and a planned amount per weekday, holidays and exceptions, and repeating busy times (meals, commute, sleep, prayers). Hours can run past midnight.
 - **Priorities and due dates:** high priority first, then the earliest due date. You get a warning when a task will finish late or there is no free time for it.
+- **Stories:** split a big goal into steps, with one due date and overall progress.
 - **Week calendar:** drag a session to move it, drag its lower edge to change its length, tap to edit. The rest rearranges around it.
 - **Import:** course folders, videos, audio, books, CSV or a pasted list become tasks, with a preview first.
 - **Last-minute changes:** "Something came up", "I have extra time", "Not today" and "Finished now".
@@ -29,6 +30,21 @@ Clean Code 464 pages #books
 Only the name is required. The default length is 30 minutes. Durations also accept `90m`, `1.5h` and, in the Planner tab, `1:30`.
 
 Set weekly hours (Sunday to Thursday by default), busy times, categories and rules in **Planner**. The schedule updates as you go; plans from an earlier version keep the manual **Update schedule** button until you switch that on under Planning rules. Moving a session by hand pins it, so later updates leave it alone.
+
+### Splitting a big story into steps
+
+In **Planner → New story**, enter the goal, an optional due date, and one step per line:
+
+```text
+Choose a design 2h
+Build:
+Home page 4h
+Contact form 90m
+```
+
+If you only know the total, let the app split it, for example 40h into 8 equal steps. An existing task can be turned into a story with **More → Split into steps**; finished work is kept. Steps use the story's category, due date, start date and priority, and are scheduled in order. Sessions are kept short automatically (90 minutes by default), so a step can be long.
+
+Categories are entirely yours: add, rename, colour or delete them in **Planner → Categories**. To start from nothing, use **Clear tasks and schedule**.
 
 ### Adding many tasks at once
 

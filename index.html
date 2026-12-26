@@ -96,7 +96,12 @@
 
   <section id="tab-planner" class="panel">
     <div class="card">
-      <div class="card-head"><h2>Tasks</h2><button class="btn btn-sm" data-action="addTask">Add task</button></div>
+      <div class="card-head"><h2>Stories</h2><button class="btn btn-sm btn-primary" data-action="newStory">New story</button></div>
+      <p class="muted">A big goal, such as a project, a course or an exam, split into steps. The steps are scheduled in order, and long steps become several sessions.</p>
+      <div id="storyEditor"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Single tasks</h2><button class="btn btn-sm" data-action="addTask">Add task</button></div>
       <p class="muted">High priority goes first, then the earliest due date, then the order here. Estimates accept <code>90m</code>, <code>1.5h</code>, <code>1h 30m</code> or <code>1:30</code>.</p>
       <datalist id="trackList"></datalist>
       <input type="text" id="taskFilter" class="wide" aria-label="Filter tasks" placeholder="Filter tasks" />
@@ -116,7 +121,9 @@
       <div class="row"><button class="btn" data-action="previewText">Preview list</button></div>
     </div>
     <div class="card">
-      <h2>Categories</h2>
+      <div class="card-head"><h2>Categories</h2>
+        <form id="categoryForm" class="row"><input type="text" id="categoryName" aria-label="New category" placeholder="New category" required /><button class="btn btn-sm">Add</button></form></div>
+      <p class="muted">Use any names you like. Each category gets its own colour, and tasks can also create one with <code>#name</code>.</p>
       <div id="categoryEditor"></div>
     </div>
     <div class="card">
@@ -209,12 +216,40 @@
   </form>
 </dialog>
 
+<dialog id="storyDialog">
+  <form id="storyForm" method="dialog">
+    <h2 id="storyHeading"></h2>
+    <label class="field"><span>Story</span><input type="text" id="storyTitle" placeholder="Launch my website" required /></label>
+    <div class="grid">
+      <label class="field"><span>Category</span><input type="text" id="storyTrack" list="trackList" placeholder="General" /></label>
+      <label class="field"><span>Priority</span><select id="storyPriority"></select></label>
+      <label class="field"><span>Start from (optional)</span><input type="date" id="storyFrom" /></label>
+      <label class="field"><span>Due (optional)</span><input type="date" id="storyDue" /></label>
+    </div>
+    <label class="field"><span>Description (optional)</span><textarea id="storyNote" class="short"></textarea></label>
+    <label class="field"><span id="stepsLabel"></span>
+      <textarea id="storySteps" placeholder="Choose a design 2h&#10;Write the pages 6h&#10;Build:&#10;Home page 4h&#10;Contact form 90m"></textarea></label>
+    <div class="row muted">
+      Or split <input type="text" id="splitTotal" class="w-dur" aria-label="Total length" placeholder="40h" />
+      into <input type="number" id="splitParts" class="w-dur" aria-label="Number of steps" min="1" max="200" value="5" /> equal steps
+      <button type="button" class="btn btn-sm" data-action="splitStory">Split</button>
+    </div>
+    <p id="stepsTotal" class="muted" role="status"></p>
+    <div class="row dialog-actions">
+      <button class="btn btn-primary" value="save">Save story</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<datalist id="storyList"></datalist>
+
 <dialog id="importDialog">
   <form id="importForm" method="dialog">
     <h2 id="importHeading"></h2>
     <div class="row">
       <label class="check" id="groupField">Make <select id="importGroup"><option value="file">one task per file</option><option value="folder">one task per folder</option></select></label>
       <label class="check">Category for all <input type="text" id="importTrack" list="trackList" placeholder="Keep as listed" /></label>
+      <label class="check">Story <input type="text" id="importStory" list="storyList" placeholder="None" /></label>
     </div>
     <p id="importNote" class="muted"></p>
     <div id="importRows"></div>

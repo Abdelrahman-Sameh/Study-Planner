@@ -8,6 +8,7 @@
   var VIEW_KEY = "study_planner_view";
   var NOTIFY_KEY = "study_planner_notify";
   var DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var PRIORITIES = [["high", "High"], ["normal", "Normal"], ["low", "Low"]];
   var COLORS = 8; // .c0 .. .c7 in styles.css
 
   // --- Helpers ---
@@ -61,7 +62,7 @@
   }
 
   var state = loadState();
-  var openDays = {}, openTasks = {};
+  var openDays = {}, openTasks = {}, openStories = {};
   var calStart = "", view = "week";
   var unscheduled = [];
   var syncDocRef = null, syncUnsub = null, pushTimer = null;
@@ -110,7 +111,7 @@
   }
 
   function replan() {
-    var out = E.generateSchedule(state.rules, state.queue, state.schedule, { today: todayISO(), nowMin: nowMin() });
+    var out = E.generateSchedule(state.rules, S.planQueue(state), state.schedule, { today: todayISO(), nowMin: nowMin() });
     state.schedule = out.days;
     state.dirty = false;
     unscheduled = out.unscheduled;
@@ -133,6 +134,8 @@
     function add(x) { if (x.track && names.indexOf(x.track) === -1) names.push(x.track); }
     state.queue.forEach(add);
     state.schedule.forEach(function (d) { d.slots.forEach(add); });
+    state.stories.forEach(add);
+    state.rules.categories.forEach(function (c) { add({ track: c.name }); });
     return names;
   }
   function color(track, names) {
@@ -140,6 +143,7 @@
     return "c" + (own ? own.color : Math.max(0, names.indexOf(track)) % COLORS);
   }
   function taskOf(slot) { return state.queue.find(function (q) { return q.id === slot.itemId; }); }
+  function storyOf(task) { return task && state.stories.find(function (s) { return s.id === task.storyId; }); }
   function findSlot(id) {
     for (var i = 0; i < state.schedule.length; i++) {
       var s = state.schedule[i].slots.find(function (x) { return x.id === id; });
@@ -149,7 +153,7 @@
   }
 
   function slotRow(day, slot, names) {
-    var task = taskOf(slot), kind = task && task.kind !== "task" && I.KINDS[task.kind];
+    var task = taskOf(slot), story = storyOf(task), kind = task && task.kind !== "task" && I.KINDS[task.kind];
     return el("div", { class: "slot-row " + color(slot.track, names) + (slot.done ? " done" : "") },
       el("input", { type: "checkbox", checked: slot.done, "aria-label": "Done: " + slot.title, onchange: function () {
         slot.done = !slot.done; touch(slot); changed();
@@ -159,6 +163,7 @@
         el("div", { class: "slot-meta" },
           el("span", { class: "slot-time" }, range(slot) + " · " + E.fmtDuration(slot.dur)),
           el("span", { class: "tag" }, slot.track),
+          story && el("span", {}, story.title),
           kind && el("span", {}, kind.label),
           slot.pinned && el("span", { class: "tag plain" }, "Pinned"),
           task && task.link && el("a", { href: task.link, target: "_blank", rel: "noopener noreferrer" }, "Open link"),
@@ -353,6 +358,10 @@
     E.lateItems(state.schedule, state.queue).forEach(function (l) {
       out.push(banner("warn", "“" + l.title + "” is due " + prettyDate(l.due) + " but finishes " + prettyDate(l.finish) + "."));
     });
+    state.stories.forEach(function (s) {
+      var finish = s.due && S.storyProgress(state, s.id).finish;
+      if (finish > s.due) out.push(banner("warn", "Story “" + s.title + "” is due " + prettyDate(s.due) + " but finishes " + prettyDate(finish) + "."));
+    });
     if (unscheduled.length) {
       out.push(banner("warn", "No free time found for: " + unscheduled.map(function (u) { return u.title + " (" + E.fmtDuration(u.mins) + ")"; }).join(", ") + ". Add availability in Planner."));
     }
@@ -546,6 +555,7 @@
 
     var done = {};
     state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.done && s.itemId) done[s.itemId] = (done[s.itemId] || 0) + s.credit; }); });
+    renderStories(done);
     renderTasks(done);
     renderCategories();
     $("calAlertMin").value = r.alertMin;
@@ -553,39 +563,182 @@
 
   function renderTasks(done) {
     var filter = $("taskFilter").value.trim().toLowerCase();
-    $("taskFilter").hidden = state.queue.length < 8 && !filter;
-    var rows = [];
-    state.queue.forEach(function (item, i) {
-      if (filter && [item.title, item.track, item.note].join(" ").toLowerCase().indexOf(filter) === -1) return;
-      function moveTo(j) {
-        return function () { state.queue.splice(i, 1); state.queue.splice(j, 0, item); inputsChanged(true); };
-      }
-      var cat = bound(item, "track", "text", "Category", { required: true, after: renderCategories });
-      cat.setAttribute("list", "trackList");
-      var more = el("details", { class: "task-more", open: !!openTasks[item.id], ontoggle: function () { openTasks[item.id] = more.open; } },
-        el("summary", {}, ["More", item.priority !== "normal" && item.priority + " priority", item.due && "due " + prettyDate(item.due), item.from && "from " + prettyDate(item.from)].filter(Boolean).join(" · ")),
-        el("div", { class: "grid" },
-          field("Priority", boundSelect(item, "priority", [["high", "High"], ["normal", "Normal"], ["low", "Low"]], "Priority")),
-          field("Due", bound(item, "due", "date", "Due date", { optional: true })),
-          field("Not before", bound(item, "from", "date", "Not before", { optional: true })),
-          field("Type", boundSelect(item, "kind", Object.keys(I.KINDS).map(function (k) { return [k, I.KINDS[k].label]; }), "Type")),
-          field("Link", bound(item, "link", "url", "Link", { placeholder: "https://", after: function () { if (item.link && !/^https?:\/\//i.test(item.link)) item.link = "https://" + item.link; } })),
-          field("Note", bound(item, "note", "text", "Note"))),
-        el("div", { class: "row" },
-          el("button", { class: "btn btn-sm", disabled: i === 0, onclick: moveTo(0) }, "Move to top"),
-          el("button", { class: "btn btn-sm", disabled: i === state.queue.length - 1, onclick: moveTo(state.queue.length - 1) }, "Move to bottom")));
-      rows.push(el("div", { class: "edit-row task-row" },
-        el("div", { class: "order" },
-          el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: moveTo(i - 1) }, "↑"),
-          el("button", { class: "btn btn-sm", disabled: i === state.queue.length - 1, "aria-label": "Move down", onclick: moveTo(i + 1) }, "↓")),
-        bound(item, "title", "text", "Task", { required: true, class: "grow" }), cat,
-        bound(item, "min1x", "text", "Estimate", { duration: true, class: "w-dur", after: function () { item.min1x = Math.max(5, item.min1x); } }),
-        el("span", { class: "muted w-pct" }, Math.min(100, Math.round((done[item.id] || 0) / item.min1x * 100)) + "%"),
-        removeButton(state.queue, item, "Task"), more));
-    });
-    if (!rows.length) rows.push(el("p", { class: "muted" }, filter ? "No tasks match." : "No tasks yet."));
+    var loose = state.queue.filter(function (q) { return !q.storyId; });
+    $("taskFilter").hidden = loose.length < 8 && !filter;
+    var rows = loose.filter(function (q) { return !filter || [q.title, q.track, q.note].join(" ").toLowerCase().indexOf(filter) !== -1; })
+      .map(function (q) { return taskRow(q, loose, done); });
+    if (!rows.length) rows.push(el("p", { class: "muted" }, filter ? "No tasks match." : "No single tasks yet."));
     fill("queueEditor", rows);
   }
+
+  /** One editable task. `siblings` is the list it is shown in: all single tasks, or the steps of one story. */
+  function taskRow(item, siblings, done) {
+    var i = siblings.indexOf(item), last = siblings.length - 1;
+    function moveTo(j) {
+      return function () {
+        state.queue.splice(state.queue.indexOf(item), 1);
+        state.queue.splice(state.queue.indexOf(siblings[j]) + (j > i ? 1 : 0), 0, item);
+        inputsChanged(true);
+      };
+    }
+    var cat = null;
+    if (!item.storyId) {
+      cat = bound(item, "track", "text", "Category", { required: true, after: renderCategories });
+      cat.setAttribute("list", "trackList");
+    }
+    var more = el("details", { class: "task-more", open: !!openTasks[item.id], ontoggle: function () { openTasks[item.id] = more.open; } },
+      el("summary", {}, ["More", item.priority !== "normal" && item.priority + " priority", item.due && "due " + prettyDate(item.due), item.from && "from " + prettyDate(item.from)].filter(Boolean).join(" · ")),
+      el("div", { class: "grid" },
+        field("Priority", boundSelect(item, "priority", PRIORITIES, "Priority")),
+        field("Due", bound(item, "due", "date", "Due date", { optional: true })),
+        field("Not before", bound(item, "from", "date", "Not before", { optional: true })),
+        field("Type", boundSelect(item, "kind", Object.keys(I.KINDS).map(function (k) { return [k, I.KINDS[k].label]; }), "Type")),
+        field("Link", bound(item, "link", "url", "Link", { placeholder: "https://", after: function () { if (item.link && !/^https?:\/\//i.test(item.link)) item.link = "https://" + item.link; } })),
+        field("Note", bound(item, "note", "text", "Note"))),
+      el("div", { class: "row" },
+        !item.storyId && el("button", { class: "btn btn-sm", onclick: function () { openStory(null, item); } }, "Split into steps"),
+        el("button", { class: "btn btn-sm", disabled: i === 0, onclick: moveTo(0) }, "Move to top"),
+        el("button", { class: "btn btn-sm", disabled: i === last, onclick: moveTo(last) }, "Move to bottom"),
+        item.storyId && el("button", { class: "btn btn-sm", onclick: function () {
+          item.storyId = "";
+          inputsChanged(true);
+        } }, "Take out of story")));
+    return el("div", { class: "edit-row task-row" },
+      el("div", { class: "order" },
+        el("button", { class: "btn btn-sm", disabled: i === 0, "aria-label": "Move up", onclick: moveTo(i - 1) }, "↑"),
+        el("button", { class: "btn btn-sm", disabled: i === last, "aria-label": "Move down", onclick: moveTo(i + 1) }, "↓")),
+      bound(item, "title", "text", "Task", { required: true, class: "grow" }), cat,
+      bound(item, "min1x", "text", "Estimate", { duration: true, class: "w-dur", after: function () { item.min1x = Math.max(5, item.min1x); } }),
+      el("span", { class: "muted w-pct" }, Math.min(100, Math.round((done[item.id] || 0) / item.min1x * 100)) + "%"),
+      removeButton(state.queue, item, item.storyId ? "Step" : "Task"), more);
+  }
+
+  // --- Stories ---
+  function renderStories(done) {
+    var names = trackNames();
+    fill("storyList", state.stories.map(function (s) { return el("option", { value: s.title }); }));
+    fill("storyEditor", state.stories.length ? state.stories.map(function (story) {
+      var p = S.storyProgress(state, story.id), pct = p.mins ? Math.round(p.minsDone / p.mins * 100) : 0;
+      var steps = state.queue.filter(function (q) { return q.storyId === story.id; });
+      var bar = el("div", {});
+      bar.style.width = pct + "%";
+      var add = el("input", { type: "text", class: "grow", "aria-label": "Add a step to " + story.title, placeholder: "Add a step, e.g. Test everything 3h" });
+      var box = el("details", { class: "story " + color(story.track, names), open: !!openStories[story.id], ontoggle: function () { openStories[story.id] = box.open; } },
+        el("summary", {},
+          el("div", { class: "story-head" }, el("strong", {}, story.title),
+            el("span", { class: "muted" }, [p.stepsDone + "/" + p.steps + " steps", E.fmtDuration(p.mins - p.minsDone) + " left", story.due && "due " + prettyDate(story.due), p.finish && "finishes " + prettyDate(p.finish)].filter(Boolean).join(" · "))),
+          el("div", { class: "bar" }, bar)),
+        el("div", { class: "story-body" },
+          story.note && el("p", { class: "story-note" }, story.note),
+          steps.map(function (q) { return taskRow(q, steps, done); }),
+          el("form", { class: "row", onsubmit: function (e) {
+            e.preventDefault();
+            var made = parseSteps(add.value, story);
+            if (!made.length) return toast("Give the step a name");
+            undoable("Step added", function () { state.queue = state.queue.concat(made); inputsEdited(); });
+            renderPlanner();
+            var again = $("storyEditor").querySelector("[data-story='" + CSS.escape(story.id) + "'] form input");
+            if (again) again.focus();
+          } }, add, el("button", { class: "btn btn-sm" }, "Add step")),
+          el("div", { class: "row" },
+            el("button", { class: "btn btn-sm", onclick: function () { openStory(story); } }, "Edit story"),
+            el("button", { class: "btn btn-sm btn-danger", onclick: function () {
+              undoable("Story and its steps deleted", function () {
+                state.stories.splice(state.stories.indexOf(story), 1);
+                state.queue = state.queue.filter(function (q) { return q.storyId !== story.id; });
+                inputsEdited();
+              });
+            } }, "Delete story"))));
+      box.dataset.story = story.id;
+      return box;
+    }) : [el("p", { class: "muted" }, "No stories yet.")]);
+  }
+
+  /** One step per line, as in quick add. A "Heading:" line becomes a prefix of the steps below it. */
+  function parseSteps(text, story) {
+    var none = "\u0000";
+    return I.textToTasks(text, state.rules, todayISO(), none).map(function (t) {
+      if (t.track !== none) t.title = t.track + " / " + t.title;
+      delete t.guessed;
+      t.track = story.track;
+      t.storyId = story.id;
+      return t;
+    });
+  }
+
+  var storyEdit = null; // { story, task }: story being edited, or the task being split
+  function openStory(story, task) {
+    storyEdit = { story: story, task: task };
+    var from = story || task || {};
+    $("storyHeading").textContent = story ? "Edit story" : task ? "Split into steps" : "New story";
+    $("stepsLabel").textContent = (story ? "Add more steps" : "Steps") + ", one per line with their length";
+    $("storyTitle").value = from.title || "";
+    $("storyTrack").value = from.track || "";
+    $("storyPriority").value = from.priority || "normal";
+    $("storyFrom").value = from.from || "";
+    $("storyDue").value = from.due || "";
+    $("storyNote").value = from.note || "";
+    $("storySteps").value = "";
+    $("splitTotal").value = task ? E.fmtDuration(taskLeft(task)) : "";
+    stepsTotal();
+    $("storyDialog").showModal();
+  }
+  function taskDone(task) {
+    return state.schedule.reduce(function (a, d) {
+      return d.slots.reduce(function (b, s) { return b + (s.done && s.itemId === task.id ? s.credit : 0); }, a);
+    }, 0);
+  }
+  function taskLeft(task) { return Math.max(5, task.min1x - taskDone(task)); }
+  function stepsTotal() {
+    var made = parseSteps($("storySteps").value, { id: "", track: "" });
+    $("stepsTotal").textContent = made.length ? made.length + (made.length === 1 ? " step, " : " steps, ") + E.fmtDuration(made.reduce(function (a, t) { return a + t.min1x; }, 0)) + " in total" : "";
+  }
+  function splitStory() {
+    var total = E.parseDuration($("splitTotal").value, 0);
+    if (!total) return toast("Enter the total length, for example 40h");
+    $("storySteps").value = S.splitEvenly(total, +$("splitParts").value).join("\n");
+    stepsTotal();
+  }
+  options($("storyPriority"), PRIORITIES, "normal");
+  $("storySteps").addEventListener("input", stepsTotal);
+  $("storyForm").addEventListener("submit", function (e) {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    var values = {
+      title: $("storyTitle").value.trim() || "Untitled", track: $("storyTrack").value.trim() || "General", note: $("storyNote").value.trim(),
+      priority: $("storyPriority").value, from: $("storyFrom").value, due: $("storyDue").value
+    };
+    var id = storyEdit.story ? storyEdit.story.id : S.uid("y"), taskId = storyEdit.task && storyEdit.task.id;
+    var steps = parseSteps($("storySteps").value, { id: id, track: values.track });
+    if (taskId && !steps.length) { e.preventDefault(); return toast("Add at least one step"); }
+    undoable("Story saved", function () {
+      var story = state.stories.find(function (s) { return s.id === id; });
+      if (!story) state.stories.push(story = { id: id });
+      Object.assign(story, values);
+      state.queue.forEach(function (q) { if (q.storyId === id) q.track = values.track; });
+      var at = state.queue.length, task = taskId && state.queue.find(function (q) { return q.id === taskId; });
+      if (task) {
+        at = state.queue.indexOf(task);
+        var spent = taskDone(task);
+        if (spent > 0) { // keep finished work as the first step
+          Object.assign(task, { title: task.title + " (done so far)", min1x: Math.max(5, Math.round(spent)), storyId: id, track: values.track });
+          at++;
+        } else state.queue.splice(at, 1);
+      }
+      state.queue.splice.apply(state.queue, [at, 0].concat(steps));
+      openStories[id] = true;
+      replan();
+    });
+  });
+
+  $("categoryForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("categoryName").value.trim(), names = trackNames();
+    if (!name) return;
+    if (names.indexOf(name) !== -1) return toast("That category already exists");
+    undoable("Category added", function () { state.rules.categories.push({ name: name, color: names.length % COLORS }); });
+    $("categoryName").value = "";
+    renderPlanner();
+  });
 
   function renderCategories() {
     var names = trackNames();
@@ -596,7 +749,7 @@
         var to = input.value.trim();
         if (!to || to === name) { input.value = name; return; }
         undoable("Category renamed", function () {
-          state.queue.forEach(function (q) { if (q.track === name) q.track = to; });
+          state.queue.concat(state.stories).forEach(function (q) { if (q.track === name) q.track = to; });
           state.schedule.forEach(function (d) { d.slots.forEach(function (s) { if (s.track === name) s.track = to; }); });
           state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== to; });
           state.rules.categories.forEach(function (c) { if (c.name === name) c.name = to; });
@@ -607,13 +760,15 @@
       for (var i = 0; i < COLORS; i++) swatches.push(swatch(name, i, current === "c" + i));
       return el("div", { class: "edit-row" }, input, el("div", { class: "row", style: "margin:0" }, swatches),
         el("span", {}, mine.length + (mine.length === 1 ? " task, " : " tasks, ") + E.fmtDuration(mine.reduce(function (a, q) { return a + q.min1x; }, 0))),
-        mine.length > 0 && el("button", { class: "btn btn-sm btn-danger", onclick: function () {
-          undoable("Removed all tasks in " + name, function () {
+        el("button", { class: "btn btn-sm btn-danger", title: "Deletes the category with its tasks and stories. Finished sessions stay.", onclick: function () {
+          undoable("Deleted " + name + (mine.length ? " and its tasks" : ""), function () {
             state.queue = state.queue.filter(function (q) { return q.track !== name; });
+            state.stories = state.stories.filter(function (s) { return s.track !== name; });
+            state.rules.categories = state.rules.categories.filter(function (c) { return c.name !== name; });
             inputsEdited();
           });
-        } }, "Delete tasks"));
-    }) : [el("p", { class: "muted" }, "Categories appear here once you have tasks.")]);
+        } }, "Delete"));
+    }) : [el("p", { class: "muted" }, "No categories yet.")]);
   }
   function swatch(name, i, on) {
     return el("button", { class: "swatch c" + i + (on ? " on" : ""), "aria-label": "Colour " + (i + 1) + " for " + name, "aria-pressed": String(on), onclick: function () {
@@ -643,7 +798,7 @@
   function preview(source) {
     pending = source;
     $("groupField").hidden = !source.files;
-    $("importTrack").value = "";
+    $("importTrack").value = $("importStory").value = "";
     renderPreview();
     $("importDialog").showModal();
   }
@@ -681,9 +836,14 @@
   $("importGroup").addEventListener("change", renderPreview);
   $("importForm").addEventListener("submit", function (e) {
     if (e.submitter && e.submitter.value === "cancel") return;
-    var list = chosen(), track = $("importTrack").value.trim();
+    var list = chosen(), track = $("importTrack").value.trim(), storyName = $("importStory").value.trim();
     undoable("Added " + list.length + (list.length === 1 ? " task" : " tasks"), function () {
-      list.forEach(function (t) { state.queue.push(S.newTask({ track: track || t.track, title: t.title, kind: t.kind, min1x: t.min1x, note: t.note, link: t.link, priority: t.priority, due: t.due, from: t.from })); });
+      var story = storyName && state.stories.find(function (s) { return s.title === storyName; });
+      if (storyName && !story) {
+        story = { id: S.uid("y"), title: storyName, track: track || list[0].track, note: "", priority: "normal", from: "", due: "" };
+        state.stories.push(story);
+      }
+      list.forEach(function (t) { state.queue.push(S.newTask({ storyId: story ? story.id : "", track: story ? story.track : track || t.track, title: t.title, kind: t.kind, min1x: t.min1x, note: t.note, link: t.link, priority: t.priority, due: t.due, from: t.from })); });
       replan();
     });
     $("importText").value = "";
@@ -753,6 +913,8 @@
     viewList: function () { setView("list"); },
     calPrev: calMove(-1), calToday: calMove(0), calNext: calMove(1),
     newEvent: function () { newSlot(todayISO(), Math.ceil((nowMin() + 1) / 30) * 30 % 1440); },
+    newStory: function () { openStory(null); },
+    splitStory: splitStory,
     pickFolder: function () { $("folderInput").click(); },
     pickFiles: function () { $("filesInput").click(); },
     previewText: function () { previewText($("importText").value); },
@@ -766,7 +928,7 @@
     },
     newPlan: function () {
       undoable("Started a new plan", function () {
-        state.queue = []; state.schedule = []; state.dirty = false; unscheduled = [];
+        state.queue = []; state.stories = []; state.schedule = []; state.rules.categories = []; state.dirty = false; unscheduled = [];
         state.rules.startDate = todayISO();
       });
     },

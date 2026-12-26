@@ -145,7 +145,7 @@ window.PlannerImporter = (function () {
    * A CSV with a "title" column, or one task per line in quick-add syntax.
    * In plain lists "# Heading" or "Heading:" sets the category, and 12:34 means minutes:seconds.
    */
-  function textToTasks(text, rules, today) {
+  function textToTasks(text, rules, today, defaultTrack) {
     text = text.replace(/^\uFEFF/, "").trim();
     if (!text) return [];
     var rows = parseCsv(text);
@@ -160,13 +160,13 @@ window.PlannerImporter = (function () {
         var pages = parseInt(o.pages, 10) || 0;
         var mins = pages ? pages * rules.minPerPage : E.parseDuration(o.min1x, 0);
         return S.newTask({
-          title: o.title, track: o.track || "Imported", note: o.note, link: o.link, min1x: mins || rules.defaultMin, guessed: !mins,
+          title: o.title, track: o.track || defaultTrack || "Imported", note: o.note, link: o.link, min1x: mins || rules.defaultMin, guessed: !mins,
           due: S.parseDate(o.due, today), from: S.parseDate(o.from, today), priority: (o.priority || "").toLowerCase(),
           kind: KINDS[(o.kind || "").toLowerCase()] ? o.kind.toLowerCase() : pages ? "book" : "task"
         });
       }).filter(Boolean);
     }
-    var track = "Imported", out = [];
+    var track = defaultTrack || "Imported", out = [];
     text.split(/\r?\n/).forEach(function (line) {
       line = line.replace(/^\s*(?:[-*•]\s+)?(?:\[[ xX]?\]\s*)?/, "").trim();
       if (!line) return;

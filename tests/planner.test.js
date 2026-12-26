@@ -165,7 +165,7 @@ test("v1 plans migrate with progress, rules and manual sprints", () => {
 
 test("version 2 plans migrate and keep their settings", () => {
   const n = S.normalize({ version: 2, planId: "k", rev: 4, rules: { name: "Mine" }, queue: [{ id: "a", title: "A", min1x: 60 }], schedule: [] }, MON);
-  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [3, "k", 4, "Mine", false, "task", ""]);
+  assert.deepEqual([n.version, n.planId, n.rev, n.rules.name, n.rules.auto, n.queue[0].kind, n.queue[0].from], [4, "k", 4, "Mine", false, "task", ""]);
 });
 
 const ctx = (over) => ({ rules: S.defaultRules(MON), today: MON, ...over });
@@ -178,6 +178,30 @@ test("quick add", () => {
   assert.deepEqual([b.title, b.min1x, b.kind], ["Clean Code", 928, "book"]);
   assert.equal(S.parseQuickAdd("  #x ", ctx()), null);
   assert.equal(S.newTask({ title: "x", link: "javascript:alert(1)" }).link, "");
+});
+
+test("stories: steps inherit dates and priority, and progress adds up", () => {
+  const st = stateWith({ rules: rules(), stories: [{ id: "y", title: "Big", track: "A", note: "", priority: "high", due: "2027-02-01", from: "2027-01-06" }] });
+  st.queue = [task("solo", 60), task("s1", 60, { storyId: "y" }), task("s2", 600, { storyId: "y", due: "2027-01-07" })];
+  const plan = S.planQueue(st);
+  assert.equal(plan[0], st.queue[0]);
+  assert.deepEqual(plan.slice(1).map((q) => [q.due, q.from, q.priority]), [["2027-02-01", "2027-01-06", "high"], ["2027-01-07", "2027-01-06", "high"]]);
+  st.schedule = E.generateSchedule(st.rules, plan, []).days;
+  st.schedule.forEach((d) => d.slots.forEach((s) => { if (s.itemId === "s1") s.done = true; }));
+  const p = S.storyProgress(st, "y");
+  assert.deepEqual([p.steps, p.stepsDone, p.mins, p.minsDone], [2, 1, 660, 60]);
+  assert.ok(p.finish >= "2027-01-06");
+  const n = S.normalize(S.clone(st), MON);
+  assert.deepEqual([n.stories.length, n.queue[1].storyId], [1, "y"]);
+  st.stories = [];
+  assert.equal(S.normalize(S.clone(st), MON).queue[1].storyId, ""); // no dangling link
+});
+
+test("splitEvenly adds up exactly", () => {
+  const parsed = S.splitEvenly(2401, 7).map((l) => S.parseQuickAdd(l, ctx()));
+  assert.equal(parsed.length, 7);
+  assert.equal(parsed.reduce((a, t) => a + t.min1x, 0), 2401);
+  assert.equal(S.splitEvenly(20, 50).length, 4);
 });
 
 test("import: pasted list", () => {

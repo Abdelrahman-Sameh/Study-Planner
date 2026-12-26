@@ -213,3 +213,14 @@ dialog .grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
 .task-more .grid { margin-top: 8px; }
 .slot-meta a { color: var(--accent); }
 @media (max-width: 640px) { .import-row { grid-template-columns: auto 1fr 84px; } .import-row .imp-track { display: none; } }
+
+/* Stories */
+.story { border-top: 1px solid var(--border); padding: 12px 0; }
+.story > summary { cursor: pointer; list-style: none; }
+.story > summary::-webkit-details-marker { display: none; }
+.story-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.story-head strong { border-left: 4px solid var(--c); padding-left: 8px; overflow-wrap: anywhere; }
+.story .bar { margin-top: 8px; }
+.story-body { padding: 8px 0 0 12px; }
+.story-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+textarea.short { min-height: 56px; }

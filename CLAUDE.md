@@ -33,11 +33,12 @@ Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-
 
 New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
 
-### State (version 3)
+### State (version 4)
 
-`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, queue, schedule }`, stored under `study_planner_app_v2` (the key name is not the format version).
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, stories, queue, schedule }`, stored under `study_planner_app_v2` (the key name is not the format version).
 
 - `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
+- A story is only a grouping: its steps are ordinary tasks with `storyId`. The scheduler never sees stories; always pass it `planQueue(state)`, which applies the story's dates and priority to its steps.
 - Slot times are `at` + `dur` in minutes from the day's midnight. `at` can exceed 1440 for sessions after midnight that belong to the previous day's window.
 - `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
 - All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped. Create tasks with `newTask()`.
