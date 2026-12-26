@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Generic time planner: a static, dependency-free web app (vanilla JS, no build step, no package.json) that schedules a task list into the user's available hours. GitHub Pages serves it from `master` / root, so pushing to `master` deploys. `index.html` and `sw.js` must stay at the root, with relative asset paths.
+
+Keep it generic: no built-in courses, categories or personal routines in the code. Presets belong in `TEMPLATES` / `BLOCK_PRESETS` in `store.js`, full plans in `examples/`.
+
+## Commands
+
+```bash
+python -m http.server 5500                      # serve (service worker and sync need http, not file://)
+node --test                                     # all tests
+node --test --test-name-pattern="merge"         # tests matching a name
+node --check frontend/app.js                    # syntax check; app.js has no unit tests
+```
+
+There is no linter. Tests load the browser scripts by setting `global.window = {}` before `require`.
+
+## Architecture
+
+Scripts load in this order, each an IIFE in ES5 style:
+
+1. `frontend/scheduler.js` → `window.PlannerEngine`: time math, availability, `generateSchedule`, `reflowDay`. Pure.
+2. `frontend/store.js` → `window.PlannerStore`: defaults, presets, `normalize` (validation and v1 migration), sync `merge`, quick-add parsing, `.ics`. Pure.
+3. `frontend/app.js`: the `state` object, rendering, localStorage, Firestore. Exposes nothing.
+
+Buttons use `data-action` (looked up in the `actions` map in `app.js`) or `data-tab`. Build DOM with `el()`, never `innerHTML`: titles and notes can come from imports or the cloud.
+
+New frontend files must be added to `FILES` in `sw.js`, or offline mode breaks.
+
+### State (version 2)
+
+`{ version, planId, rev, updatedAt, notes, notesMt, dirty, rules, queue, schedule }`, stored under `study_planner_app_v2`.
+
+- `queue` (tasks; `min1x` = estimated minutes) and `rules` are inputs; `schedule` (days of slots) is output that the user also edits directly.
+- Slot times are `at` + `dur` in minutes from the day's midnight. `at` can exceed 1440 for sessions after midnight that belong to the previous day's window.
+- `slot.itemId` links to a task, never by title. `slot.credit` is how much of the task's `min1x` the slot covers, so finished work survives changes of pace, budget or duration.
+- All data from storage, files or the cloud must pass through `normalize()`. A new field has to be added there or it is silently dropped.
+
+To change state: mutate it, then `changed()` (save and render). Use `inputsChanged()` for rules and tasks, which marks the schedule outdated, and `undoable()` for anything that removes or replans. Set `slot.mt` via `touch()` when changing `done` or `comment`.
+
+### Scheduling
+
+- `generateSchedule` keeps `done` and `pinned` slots exactly in place, subtracts their credit, and lays out the rest from now. Work with no free time within three years is returned in `unscheduled`, not dropped.
+- For each date, `dayPlan` takes the first matching exception, else the weekday. Busy time includes blocks and slots of the neighbouring days, because windows can cross midnight.
+- Task order: priority, due date, list order. `balanced` mode gives each category its own lane and picks the one with the least time so far.
+- Manually moved slots become `pinned`, otherwise the next replan would undo the move.
+
+### Sync
+
+One Firestore document per room (`timetables/{room}`) holds the whole state. The Firebase SDK is loaded from the CDN only when connecting.
+
+- `merge` takes the plan from the newer side (`rev`, then `updatedAt`), then overlays each slot's `done`/`comment` and the notes by their own newest timestamp. It only pushes back when it added something, which prevents ping-pong between devices.
+- `planId` identifies the lineage. If it differs, the cloud plan wins, so a new device cannot overwrite a room. Migrated v1 plans all share the id `"v1"`.
+- Firestore's own cache is deliberately unused: localStorage is the offline copy. The flush/wake listeners work around iOS Safari suspending background tabs.
